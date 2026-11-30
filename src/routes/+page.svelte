@@ -5,6 +5,7 @@
     onConnection,
     onEngineError,
     onEngineFrame,
+    onEngineMode,
     onKbdEvent,
     onLock,
     sameEffect,
@@ -237,6 +238,13 @@
     (async () => {
       layouts = (await api.layouts()).layouts;
       catalog = await api.catalog();
+      // show the scene that is on the keyboard (or comes back when it is plugged in), before the
+      // engine state arrives: a live engine takes the edited scene from this view
+      const live = await api.liveScene().catch(() => null);
+      if (live?.layers?.length) {
+        scene = live;
+        sel = live.layers.length - 1;
+      }
       await refresh(true);
       saved = await api.scenes().catch(() => []);
       autostart = await autostartEnabled().catch(() => false);
@@ -258,6 +266,12 @@
       }),
     );
     un.push(onEngineFrame((keys) => (liveColours = keys)));
+    un.push(
+      onEngineMode((mode) => {
+        engine = mode;
+        if (mode === 'live' && failed) say('');
+      }),
+    );
     un.push(
       onEngineError((msg) => {
         engine = 'preview';

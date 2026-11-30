@@ -79,7 +79,14 @@ export const api = {
   setLanguage: (lang: 'tr' | 'en') => invoke<void>('set_language', { lang }),
   saveScene: (name: string, scene: Scene) => invoke<SavedScene[]>('scene_save', { name, scene }),
   deleteScene: (name: string) => invoke<SavedScene[]>('scene_delete', { name }),
+  /** the scene left running (kept across restarts and replugs), null when live mode was stopped */
+  liveScene: () => invoke<Scene | null>('live_scene'),
 };
+
+/** The core started the live scene again by itself (Prizma started, keyboard plugged back in). */
+export function onEngineMode(cb: (mode: Status['engine']) => void): Promise<UnlistenFn> {
+  return listen<Status['engine']>('engine-mode', (e) => cb(e.payload));
+}
 
 export function onEngineFrame(cb: (keys: Rgb[]) => void): Promise<UnlistenFn> {
   return listen<Rgb[]>('engine-frame', (e) => cb(e.payload));

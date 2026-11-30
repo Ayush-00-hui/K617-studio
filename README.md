@@ -66,7 +66,8 @@ keyboard directly over USB HID, never touches the firmware, and runs in the syst
   turns white). Prizma corrects for both, tuned by eye on the real keyboard.
 - Turkish Q (ISO) and US (ANSI) layouts; effects use where each key physically is.
 - English and Turkish interface (follows your Windows language, switchable in Settings).
-- Tray icon, optional start with Windows.
+- Tray icon; starts with Windows (switchable in Settings). The last live effect carries on after a
+  restart or when the keyboard is plugged back in, until you stop it.
 - Light on resources: closing the window shuts the interface down completely. Measured on the
   release build: about 6 MB RAM and ~0 % CPU in the tray, even with a live effect running.
 
@@ -106,7 +107,8 @@ plug the keyboard into another PC.
 
 **Can the K617 Fizz lighting react to music?**
 Yes, with Prizma's live effects (*Live → Music*): spectrum, bass pulse or VU meter, following the
-sound your PC plays. Live effects run while Prizma is running (also from the tray).
+sound your PC plays. Live effects run while Prizma is running (also from the tray) and come back by themselves after a
+restart or a replug.
 
 **Does the K617 Fizz support per-key RGB?**
 Yes. The keyboard accepts per-key colour frames over USB; Prizma uses them for its live effects and

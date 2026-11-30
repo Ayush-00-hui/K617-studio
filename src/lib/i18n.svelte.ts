@@ -132,7 +132,7 @@ const dict = {
   'lp.speed': { tr: 'Hız', en: 'Speed' },
   'lp.scale': { tr: 'Desen boyu', en: 'Pattern size' },
   'lp.brightness': { tr: 'Parlaklık', en: 'Brightness' },
-  'lp.note': { tr: "Canlı efektler Prizma açıkken çalışır; pencereyi kapatınca tepside sürer. Durdurduğunda ya da Prizma'dan çıktığında klavye kendi efektine döner.", en: 'Live effects run while Prizma is open and keep going in the tray when you close the window. Stop them or quit Prizma and the keyboard goes back to its own effect.' },
+  'lp.note': { tr: "Canlı efektler Prizma açıkken çalışır; pencereyi kapatınca tepside sürer. Prizma yeniden açılınca ya da klavye yeniden takılınca kaldığı yerden devam eder. Durdurduğunda klavye kendi efektine döner.", en: 'Live effects run while Prizma is open and keep going in the tray when you close the window. They pick up where they left off when Prizma starts again or the keyboard is plugged back in. Stop them and the keyboard goes back to its own effect.' },
   'lp.running': { tr: 'Klavyede çalışıyor; değişiklikler anında yansır.', en: 'Running on the keyboard; changes show up instantly.' },
   'lp.stopping': { tr: 'Durduruluyor…', en: 'Stopping…' },
   'lp.stop': { tr: 'Durdur ve klavyenin efektine dön', en: "Stop and return to the keyboard's effect" },
@@ -146,14 +146,14 @@ const dict = {
   'set.language': { tr: 'Dil', en: 'Language' },
   'set.startup': { tr: 'Başlangıç', en: 'Startup' },
   'set.autostart': { tr: "Windows açılınca Prizma'yı tepside başlat", en: 'Start Prizma in the tray when Windows starts' },
-  'set.autostartHint': { tr: 'Canlı efektlerin ve tepsi simgesinin oturum açınca hazır olması için.', en: 'So live effects and the tray icon are ready as soon as you sign in.' },
+  'set.autostartHint': { tr: 'Oturum açınca tepsi simgesi hazır olur ve son canlı efektin kaldığı yerden sürer.', en: 'The tray icon is ready when you sign in and your last live effect carries on where it left off.' },
 
   // errors coming from the app core (mapped from its fixed English messages)
   'err.notAccepted': { tr: 'klavye ayarı kabul etmedi (geri okumada efekt değişmemiş)', en: 'the keyboard did not accept the setting (unchanged when read back)' },
   'err.sceneEmpty': { tr: 'sahnenin bir adı olmalı', en: 'the scene needs a name' },
   'err.sceneLong': { tr: 'sahne adı en fazla 40 karakter olabilir', en: 'scene names can be at most 40 characters' },
   'err.notFound': { tr: 'klavye bulunamadı', en: 'keyboard not found' },
-  'err.frame': { tr: 'Klavyeye kare gönderilemedi: {e}', en: 'Could not send a frame to the keyboard: {e}' },
+  'err.frame': { tr: 'Klavyeye kare gönderilemedi: {e}. Klavye yeniden bağlanınca canlı efekt kendiliğinden sürer.', en: 'Could not send a frame to the keyboard: {e}. The live effect carries on by itself once the keyboard is back.' },
 } satisfies Record<string, L>;
 
 export type Key = keyof typeof dict;

@@ -2,6 +2,7 @@ mod colour;
 mod engine;
 mod k617;
 mod layout;
+mod resume;
 mod scenes;
 
 use engine::layers::Scene;
@@ -12,9 +13,11 @@ use k617::effects::{self, EffectInfo, HwEffect};
 use k617::hid::{self, K617};
 use parking_lot::Mutex;
 use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
@@ -26,9 +29,30 @@ struct Device {
     lock: Option<bool>,
     /// firmware effect to restore when software effects stop
     last_hw: Option<HwEffect>,
+    /// the user left the live scene running: it comes back after a restart or a replug. Only Stop
+    /// and applying a keyboard effect clear it (quitting Prizma does not).
+    want_live: bool,
+    /// Quit was chosen: nothing may start streaming again
+    quitting: bool,
 }
 
 type Shared = Arc<Mutex<Device>>;
+
+/// Flags the commands share with the keeper thread.
+#[derive(Default)]
+struct Keep {
+    /// `live.json` is behind what is in memory
+    dirty: AtomicBool,
+    /// the event thread has the keyboard open
+    connected: AtomicBool,
+    path: Option<PathBuf>,
+}
+
+impl Keep {
+    fn touch(&self) {
+        self.dirty.store(true, Ordering::Relaxed);
+    }
+}
 
 const DEFAULT_HW: HwEffect = HwEffect { id: 0x03, colour: None, speed: 3, brightness: 4, reverse: false };
 
@@ -100,8 +124,17 @@ fn layouts() -> &'static str {
 }
 
 fn apply_hw(state: &Shared, eng: &Engine, effect: HwEffect) -> Result<HwEffect, String> {
-    if eng.shared.lock().mode == Mode::Live {
-        eng.shared.lock().mode = Mode::Off; // a firmware effect takes the keyboard back
+    let was_live = {
+        let mut s = eng.shared.lock();
+        let live = s.mode == Mode::Live;
+        if live {
+            s.mode = Mode::Off; // a firmware effect takes the keyboard back
+        }
+        live
+    };
+    if was_live {
+        // a frame already rendered would land after the effect and freeze the keyboard again
+        thread::sleep(Duration::from_millis(80));
     }
     let res = with_dev(state, |dev| {
         k617::apply_effect(dev, &effect)?;
@@ -111,10 +144,18 @@ fn apply_hw(state: &Shared, eng: &Engine, effect: HwEffect) -> Result<HwEffect, 
     Ok(res)
 }
 
+/// The user picked a keyboard effect: the live scene is over and must not come back.
 #[tauri::command]
-async fn apply_effect(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, effect: HwEffect) -> Result<HwEffect, String> {
-    let (state, eng) = (state.inner().clone(), eng.inner().clone());
-    tauri::async_runtime::spawn_blocking(move || apply_hw(&state, &eng, effect)).await.map_err(|e| e.to_string())?
+async fn apply_effect(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, keep: State<'_, Arc<Keep>>, effect: HwEffect) -> Result<HwEffect, String> {
+    let (state, eng, keep) = (state.inner().clone(), eng.inner().clone(), keep.inner().clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        state.lock().want_live = false; // before the mode changes, so the keeper cannot restart it
+        let res = apply_hw(&state, &eng, effect);
+        keep.touch();
+        res
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -132,21 +173,27 @@ fn set_visible(eng: State<'_, Arc<Engine>>, visible: bool) {
 /// Show `scene` on the stage only (nothing is sent to the keyboard). While live, the new scene
 /// goes straight to the keyboard.
 #[tauri::command]
-fn engine_preview(eng: State<'_, Arc<Engine>>, scene: Option<Scene>) {
-    let mut s = eng.shared.lock();
+fn engine_preview(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, keep: State<'_, Arc<Keep>>, scene: Option<Scene>) {
     let some = scene.is_some();
-    if let Some(sc) = scene {
-        s.scene = Some(sc);
+    let resumable = some && state.lock().want_live;
+    {
+        let mut s = eng.shared.lock();
+        if let Some(sc) = scene {
+            s.scene = Some(sc);
+        }
+        if s.mode != Mode::Live {
+            s.mode = if some { Mode::Preview } else { Mode::Off };
+        }
     }
-    if s.mode != Mode::Live {
-        s.mode = if some { Mode::Preview } else { Mode::Off };
+    if resumable {
+        keep.touch(); // after the write, so the keeper never saves the scene this replaces
     }
 }
 
 /// Start streaming `scene` to the keyboard.
 #[tauri::command]
-async fn engine_start(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, scene: Scene) -> Result<(), String> {
-    let (state, eng) = (state.inner().clone(), eng.inner().clone());
+async fn engine_start(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, keep: State<'_, Arc<Keep>>, scene: Scene) -> Result<(), String> {
+    let (state, eng, keep) = (state.inner().clone(), eng.inner().clone(), keep.inner().clone());
     tauri::async_runtime::spawn_blocking(move || {
         if eng.shared.lock().mode != Mode::Live {
             // remember the firmware effect so stopping can hand the keyboard back to it
@@ -156,9 +203,15 @@ async fn engine_start(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, sce
                 }
             }
         }
+        let mut d = state.lock();
+        if d.quitting {
+            return Err("Prizma is quitting".to_string()); // Quit decides under this lock too
+        }
+        d.want_live = true;
         let mut s = eng.shared.lock();
         s.scene = Some(scene);
         s.mode = Mode::Live;
+        keep.touch();
         Ok(())
     })
     .await
@@ -167,9 +220,83 @@ async fn engine_start(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, sce
 
 /// Stop streaming and give the keyboard back its own effect.
 #[tauri::command]
-async fn engine_stop(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>) -> Result<HwEffect, String> {
-    let (state, eng) = (state.inner().clone(), eng.inner().clone());
-    tauri::async_runtime::spawn_blocking(move || stop_and_restore(&state, &eng)).await.map_err(|e| e.to_string())?
+async fn engine_stop(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, keep: State<'_, Arc<Keep>>) -> Result<HwEffect, String> {
+    let (state, eng, keep) = (state.inner().clone(), eng.inner().clone(), keep.inner().clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        state.lock().want_live = false; // before the mode changes, so the keeper cannot restart it
+        let res = stop_and_restore(&state, &eng);
+        keep.touch();
+        res
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The scene that is (or, once the keyboard is back, will be) live, for the window to show.
+#[tauri::command]
+fn live_scene(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>) -> Option<Scene> {
+    if !state.lock().want_live {
+        return None;
+    }
+    eng.shared.lock().scene.clone()
+}
+
+fn save_live(state: &Shared, eng: &Engine, keep: &Keep) {
+    let Some(path) = &keep.path else { return };
+    let (on, restore) = {
+        let d = state.lock();
+        (d.want_live, d.last_hw)
+    };
+    let scene = if on { eng.shared.lock().scene.clone() } else { None };
+    let _ = resume::store(path, &resume::LiveState { on, scene, restore });
+}
+
+/// Put the remembered scene back on the keyboard (after a start or a replug). False when the
+/// keyboard cannot be reached yet or the user stopped live mode meanwhile.
+fn resume_live(state: &Shared, eng: &Engine) -> bool {
+    if eng.shared.lock().scene.is_none() {
+        return false;
+    }
+    // unplugged, the keyboard forgot host mode and runs its own effect again: remember that one
+    // so Stop hands the keyboard back to it
+    match with_dev(state, |dev| k617::current_effect(dev)) {
+        Ok(e) if e.id != effects::SELF_DEFINE => state.lock().last_hw = Some(e),
+        Ok(_) => {}
+        Err(_) => return false,
+    }
+    // decided under the device lock: Stop, a keyboard effect and Quit all take it first
+    let d = state.lock();
+    if !d.want_live || d.quitting {
+        return false;
+    }
+    eng.shared.lock().mode = Mode::Live;
+    true
+}
+
+/// Saves `live.json` when something changed and restarts the live scene whenever it should run
+/// but does not (Prizma just started, the keyboard was replugged, a frame failed to send).
+fn spawn_keeper(app: AppHandle, state: Shared, eng: Arc<Engine>, keep: Arc<Keep>) {
+    thread::spawn(move || {
+        let mut next_try = Instant::now();
+        loop {
+            thread::sleep(Duration::from_millis(500));
+            if state.lock().quitting {
+                return;
+            }
+            if keep.dirty.swap(false, Ordering::Relaxed) {
+                save_live(&state, &eng, &keep);
+            }
+            let want = state.lock().want_live;
+            let live = eng.shared.lock().mode == Mode::Live;
+            if want && !live && keep.connected.load(Ordering::Relaxed) && Instant::now() >= next_try {
+                next_try = Instant::now() + Duration::from_secs(3);
+                if resume_live(&state, &eng) {
+                    keep.touch();
+                    let _ = app.emit("engine-mode", Mode::Live);
+                }
+            }
+        }
+    });
 }
 
 fn stop_and_restore(state: &Shared, eng: &Engine) -> Result<HwEffect, String> {
@@ -200,13 +327,43 @@ fn settings_path(app: &AppHandle) -> Option<std::path::PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join("settings.json"))
 }
 
+/// settings.json as an object (empty when missing or unreadable).
+fn read_settings(app: &AppHandle) -> serde_json::Map<String, serde_json::Value> {
+    settings_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default()
+}
+
+/// Change one entry of settings.json, keeping the others.
+fn write_setting(app: &AppHandle, key: &str, value: serde_json::Value) {
+    let Some(p) = settings_path(app) else { return };
+    let mut s = read_settings(app);
+    s.insert(key.to_string(), value);
+    if let Some(dir) = p.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(p, serde_json::Value::Object(s).to_string());
+}
+
+/// Start with Windows unless the user turned it off: switched on once, the first time Prizma runs;
+/// after that only the Settings switch decides. Release builds only, so a dev build never
+/// registers its own path.
+fn default_autostart(app: &AppHandle) {
+    use tauri_plugin_autostart::ManagerExt;
+    if cfg!(debug_assertions) || read_settings(app).contains_key("autostartDefaulted") {
+        return;
+    }
+    if app.autolaunch().enable().is_ok() {
+        write_setting(app, "autostartDefaulted", true.into());
+    }
+}
+
 /// Language for the tray before the window has ever opened: the one the user chose, else
 /// Windows' display language.
 fn startup_lang(app: &AppHandle) -> String {
-    let chosen = settings_path(app)
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .and_then(|v| v.get("lang").and_then(|l| l.as_str()).map(str::to_string));
+    let chosen = read_settings(app).get("lang").and_then(|l| l.as_str()).map(str::to_string);
     chosen.unwrap_or_else(|| {
         // primary language id 0x1F = Turkish
         let id = unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() };
@@ -220,12 +377,7 @@ fn set_language(app: AppHandle, tray: State<'_, Tray>, lang: String) {
     let (show, quit) = tray_texts(lang);
     let _ = tray.show.set_text(show);
     let _ = tray.quit.set_text(quit);
-    if let Some(p) = settings_path(&app) {
-        if let Some(dir) = p.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        let _ = std::fs::write(p, serde_json::json!({ "lang": lang }).to_string());
-    }
+    write_setting(&app, "lang", lang.into());
 }
 
 fn scenes_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
@@ -268,7 +420,7 @@ fn event_kind(raw: &[u8]) -> &'static str {
 }
 
 /// Listens on Col03 for keyboard events; reconnects when the keyboard is unplugged.
-fn spawn_event_thread(app: AppHandle, state: Shared, eng: Arc<Engine>) {
+fn spawn_event_thread(app: AppHandle, state: Shared, eng: Arc<Engine>, keep: Arc<Keep>) {
     thread::spawn(move || loop {
         let dev = {
             let mut d = state.lock();
@@ -281,10 +433,12 @@ fn spawn_event_thread(app: AppHandle, state: Shared, eng: Arc<Engine>) {
             })
         };
         let Some(dev) = dev else {
+            keep.connected.store(false, Ordering::Relaxed);
             let _ = app.emit("kbd-connection", false);
             thread::sleep(Duration::from_secs(2));
             continue;
         };
+        keep.connected.store(true, Ordering::Relaxed);
         let _ = app.emit("kbd-connection", true);
         let mut buf = [0u8; 16];
         loop {
@@ -306,6 +460,7 @@ fn spawn_event_thread(app: AppHandle, state: Shared, eng: Arc<Engine>) {
                     let _ = app.emit("kbd-event", KbdEvent { kind, raw });
                 }
                 Err(_) => {
+                    keep.connected.store(false, Ordering::Relaxed);
                     state.lock().dev = None;
                     break;
                 }
@@ -335,7 +490,8 @@ fn show_main(app: &AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let shared: Shared = Arc::new(Mutex::new(Device { api: None, dev: None, lock: None, last_hw: None }));
+    let shared: Shared =
+        Arc::new(Mutex::new(Device { api: None, dev: None, lock: None, last_hw: None, want_live: false, quitting: false }));
     let eng = Engine::new(layout::load(k617::LAYOUTS_JSON, "tr_iso").expect("layout"));
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| show_main(app)))
@@ -359,15 +515,30 @@ pub fn run() {
             scenes_list,
             scene_save,
             scene_delete,
-            set_language
+            set_language,
+            live_scene
         ])
         .setup(move |app| {
+            default_autostart(app.handle());
+            // what was live when Prizma last ran comes back once the keyboard answers
+            let path = app.path().app_config_dir().ok().map(|d| d.join("live.json"));
+            let keep = Arc::new(Keep { path, ..Default::default() });
+            if let Some(p) = &keep.path {
+                let saved = resume::load(p);
+                let mut d = shared.lock();
+                d.last_hw = saved.restore;
+                if saved.resumable() {
+                    d.want_live = true;
+                    eng.shared.lock().scene = saved.scene;
+                }
+            }
+            app.manage(keep.clone());
             let (show_text, quit_text) = tray_texts(&startup_lang(app.handle()));
             let show = MenuItem::with_id(app, "show", show_text, true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", quit_text, true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
             app.manage(Tray { show: show.clone(), quit: quit.clone() });
-            let (q_state, q_eng) = (shared.clone(), eng.clone());
+            let (q_state, q_eng, q_keep) = (shared.clone(), eng.clone(), keep.clone());
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("Prizma")
@@ -376,7 +547,17 @@ pub fn run() {
                 .on_menu_event(move |app, ev| match ev.id.as_ref() {
                     "show" => show_main(app),
                     "quit" => {
-                        if q_eng.shared.lock().mode == Mode::Live {
+                        // live.json keeps `on`: the scene comes back when Prizma starts again
+                        // decided under the device lock, which engine_start and the keeper take
+                        // before going live: after this nothing can start streaming
+                        let streaming = {
+                            let mut d = q_state.lock();
+                            d.quitting = true;
+                            // a live scene that dropped out for a moment may still hold the keys
+                            d.want_live || q_eng.shared.lock().mode == Mode::Live
+                        };
+                        save_live(&q_state, &q_eng, &q_keep);
+                        if streaming {
                             let _ = stop_and_restore(&q_state, &q_eng); // never leave the keyboard frozen
                         }
                         app.exit(0)
@@ -403,7 +584,8 @@ pub fn run() {
                     let _ = h2.emit("engine-error", msg);
                 }),
             );
-            spawn_event_thread(h3, shared.clone(), eng.clone());
+            spawn_event_thread(h3.clone(), shared.clone(), eng.clone(), keep.clone());
+            spawn_keeper(h3, shared.clone(), eng.clone(), keep);
             Ok(())
         })
         .on_window_event(|window, event| match event {

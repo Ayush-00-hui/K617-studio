@@ -69,7 +69,8 @@ USB HID üzerinden konuşur, firmware'e dokunmaz; penceresi kapalıyken sistem t
   döner). Prizma ikisini de düzeltir; değerler gerçek klavyede gözle ayarlandı.
 - Türkçe Q (ISO) ve ABD (ANSI) dizilim; efektler her tuşun gerçek yerine göre hesaplanır.
 - Türkçe ve İngilizce arayüz (Windows diline uyar, Ayarlar'dan değiştirilebilir).
-- Tepsi simgesi, isteğe bağlı Windows ile başlama.
+- Tepsi simgesi; Windows ile başlar (Ayarlar'dan kapatılabilir). Son canlı efekt, sen durdurana
+  kadar bilgisayar yeniden açılınca ya da klavye yeniden takılınca kaldığı yerden sürer.
 - Kaynak dostu: pencereyi kapatınca arayüz tamamen kapanır. Release sürümünde ölçüldü: tepsideyken,
   canlı efekt çalışırken bile ~6 MB RAM ve ~%0 CPU.
 
@@ -104,7 +105,8 @@ bas. Ayar klavyede saklanır; Prizma'yı kapatınca ya da klavyeyi başka bilgis
 
 **K617 Fizz'in ışığı müziğe tepki verebilir mi?**
 Evet, Prizma'nın canlı efektleriyle (*Canlı → Müzik*): spektrum, bas vuruşu ya da ses seviyesi.
-Canlı efektler Prizma çalışırken (tepside de) sürer.
+Canlı efektler Prizma çalışırken (tepside de) sürer; yeniden başlatınca ya da klavyeyi çıkarıp
+takınca kendiliğinden geri gelir.
 
 **K617'de sarı neden beyaz görünüyor?**
 Klavye LED'leri doğrusal sürüyor ve mavisi güçlü; sıcak renklerdeki az miktardaki mavi birkaç kat
