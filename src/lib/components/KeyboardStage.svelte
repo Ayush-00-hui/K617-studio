@@ -16,8 +16,10 @@
     mask?: string[] | null;
     /** when set, clicking and dragging over keys paints them: (key id, add or remove) */
     onpaint?: ((id: string, add: boolean) => void) | null;
+    /** flexible per-key pointer callback for Per-Key Editor */
+    onkeyaction?: ((id: string, phase: 'down' | 'move' | 'up', ev: PointerEvent) => void) | null;
   }
-  let { keys, bounds, fx, lock, pulse, colours = null, mask = null, onpaint = null }: Props = $props();
+  let { keys, bounds, fx, lock, pulse, colours = null, mask = null, onpaint = null, onkeyaction = null }: Props = $props();
 
   let host: HTMLDivElement;
   let canvas: HTMLCanvasElement;
@@ -52,6 +54,12 @@
   // one stroke adds or removes, decided by the first key it touches
   let stroke: { add: boolean; done: Set<string> } | null = null;
   function down(ev: PointerEvent) {
+    if (onkeyaction) {
+      canvas.setPointerCapture(ev.pointerId);
+      const k = keyAt(ev);
+      onkeyaction(k?.id ?? '', 'down', ev);
+      return;
+    }
     if (!onpaint) return;
     const k = keyAt(ev);
     if (!k) return;
@@ -60,6 +68,11 @@
     onpaint(k.id, stroke.add);
   }
   function move(ev: PointerEvent) {
+    if (onkeyaction && ev.buttons !== 0) {
+      const k = keyAt(ev);
+      onkeyaction(k?.id ?? '', 'move', ev);
+      return;
+    }
     if (!onpaint || !stroke) return;
     const k = keyAt(ev);
     if (k && !stroke.done.has(k.id)) {
@@ -67,7 +80,10 @@
       onpaint(k.id, stroke.add);
     }
   }
-  const up = () => (stroke = null);
+  function up(ev: PointerEvent) {
+    stroke = null;
+    if (onkeyaction) onkeyaction('', 'up', ev);
+  }
 
   onMount(() => {
     const ctx = canvas.getContext('2d')!;
@@ -214,7 +230,7 @@
   });
 </script>
 
-<div class="stage" class:painting={!!onpaint} bind:this={host}>
+<div class="stage" class:painting={!!onpaint || !!onkeyaction} bind:this={host}>
   <canvas bind:this={canvas} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}></canvas>
 </div>
 

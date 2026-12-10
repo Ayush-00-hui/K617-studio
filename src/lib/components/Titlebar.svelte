@@ -1,155 +1,151 @@
 <script lang="ts">
   import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { Sun, Moon, Minus, Square, X } from '@lucide/svelte';
+  import { isTauriEnv } from '../mockPreview';
   import { t } from '../i18n.svelte';
 
   interface Props {
     connected: boolean;
     lock: boolean | null;
+    uiTheme?: 'dark' | 'light';
+    onToggleUiTheme?: () => void;
   }
-  let { connected, lock }: Props = $props();
-  const win = getCurrentWindow();
+
+  let { connected, lock, uiTheme = 'dark', onToggleUiTheme }: Props = $props();
+  const win = isTauriEnv() ? getCurrentWindow() : null;
 </script>
 
 <header class="bar" data-tauri-drag-region>
-  <div class="brand" data-tauri-drag-region>
-    <span class="word" data-tauri-drag-region>Prizma</span>
-    <span class="beam" aria-hidden="true"></span>
+  <div class="left" data-tauri-drag-region>
+    <span class="word" data-tauri-drag-region>K617 Studio</span>
+    <span class="model" data-tauri-drag-region>Advanced RGB Control</span>
   </div>
 
-  <div class="device" data-tauri-drag-region>
-    <span class="chip" class:off={!connected}>
-      <span class="led"></span>{connected ? t('bar.connected') : t('bar.notFound')}
+  <div class="center" data-tauri-drag-region>
+    <span class="status" class:off={!connected}>
+      <span class="dot"></span>
+      <span>{connected ? t('bar.connected') : t('bar.notFound')}</span>
     </span>
     {#if connected && lock !== null}
-      <span class="chip lock" class:on={lock} title={t('bar.lockHint')}>
-        <span class="key">Fn</span>{lock ? t('bar.lockOn') : t('bar.lockOff')}
+      <span class="fn-badge" class:on={lock} title={t('bar.lockHint')}>
+        Fn {lock ? t('bar.lockOn') : t('bar.lockOff')}
       </span>
     {/if}
   </div>
 
   <div class="controls">
-    <button aria-label={t('bar.minimize')} onclick={() => win.minimize()}>
-      <svg viewBox="0 0 10 10"><path d="M1 5h8" /></svg>
+    {#if onToggleUiTheme}
+      <button
+        class="win-btn"
+        title={uiTheme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
+        aria-label="Toggle UI theme"
+        onclick={onToggleUiTheme}
+      >
+        {#if uiTheme === 'dark'}
+          <Sun size={14} strokeWidth={1.65} />
+        {:else}
+          <Moon size={14} strokeWidth={1.65} />
+        {/if}
+      </button>
+    {/if}
+    <button class="win-btn" aria-label={t('bar.minimize')} onclick={() => win?.minimize()}>
+      <Minus size={14} strokeWidth={1.65} />
     </button>
-    <button aria-label={t('bar.maximize')} onclick={() => win.toggleMaximize()}>
-      <svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" rx="1" /></svg>
+    <button class="win-btn" aria-label={t('bar.maximize')} onclick={() => win?.toggleMaximize()}>
+      <Square size={12} strokeWidth={1.65} />
     </button>
-    <button class="close" aria-label={t('bar.toTray')} title={t('bar.toTrayHint')} onclick={() => win.close()}>
-      <svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" /></svg>
+    <button class="win-btn close" aria-label={t('bar.toTray')} title={t('bar.toTrayHint')} onclick={() => win?.close()}>
+      <X size={14} strokeWidth={1.65} />
     </button>
   </div>
 </header>
 
 <style>
   .bar {
-    height: 52px;
+    height: 44px;
     display: flex;
     align-items: center;
-    gap: var(--s5);
-    padding-left: var(--s5);
-    border-bottom: 1px solid var(--line);
-    background: var(--ink);
+    justify-content: space-between;
+    padding: 0 8px 0 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-sidebar);
   }
-  .brand {
-    position: relative;
+  .left {
     display: flex;
-    align-items: center;
-    height: 100%;
+    align-items: baseline;
+    gap: 8px;
   }
   .word {
-    font-family: var(--font-display);
+    font-size: 14px;
     font-weight: 600;
-    font-size: 17px;
-    letter-spacing: 0.02em;
+    letter-spacing: -0.01em;
+    color: var(--text);
   }
-  /* the refracted beam: white light in, spectrum out */
-  .beam {
-    position: absolute;
-    left: 100%;
-    margin-left: 10px;
-    width: 120px;
-    height: 2px;
-    background: linear-gradient(90deg, #ffffff 0 18%, transparent 18% 22%, #ff3d6e 22%, #ffe14d 40%, #4dff91 58%, #3dd6ff 76%, #d24dff 100%);
-    border-radius: 2px;
-    opacity: 0.9;
-    filter: drop-shadow(0 0 6px #6b5cff);
+  .model {
+    font-size: 11px;
+    color: var(--text-muted);
   }
-  .device {
-    flex: 1;
+  .center {
     display: flex;
-    justify-content: center;
-    gap: var(--s2);
-    height: 100%;
     align-items: center;
+    gap: 8px;
   }
-  .chip {
+  .status {
     display: inline-flex;
     align-items: center;
-    gap: var(--s2);
-    padding: 5px 12px 5px 10px;
-    border-radius: var(--r-pill);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--muted);
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: var(--r-sm);
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
   }
-  .led {
-    width: 7px;
-    height: 7px;
+  .dot {
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: var(--ok);
-    box-shadow: 0 0 8px var(--ok);
   }
-  .chip.off .led {
-    background: var(--danger);
-    box-shadow: 0 0 8px var(--danger);
+  .status.off .dot {
+    background: var(--text-muted);
   }
-  .key {
-    display: inline-grid;
-    place-items: center;
-    min-width: 24px;
-    height: 18px;
-    padding: 0 4px;
-    border-radius: 5px;
-    background: var(--raised);
-    border: 1px solid var(--line-strong);
-    font-size: 10.5px;
-    color: var(--muted);
+  .fn-badge {
+    padding: 3px 8px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
   }
-  .lock.on {
+  .fn-badge.on {
     color: var(--text);
-    border-color: #ffffff55;
-  }
-  .lock.on .key {
-    background: #ffffff;
-    color: var(--ink);
-    box-shadow: 0 0 12px #ffffffaa;
+    background: var(--bg-elevated);
   }
   .controls {
     display: flex;
-    height: 100%;
+    align-items: center;
+    gap: 2px;
   }
-  .controls button {
-    width: 48px;
-    height: 100%;
+  .win-btn {
+    width: 32px;
+    height: 28px;
+    display: grid;
+    place-items: center;
     border: none;
+    border-radius: var(--r-sm);
     background: transparent;
-    color: var(--muted);
+    color: var(--text-secondary);
     cursor: pointer;
+    transition: background var(--ease), color var(--ease);
   }
-  .controls button:hover {
-    background: var(--surface);
+  .win-btn:hover {
+    background: var(--bg-elevated);
     color: var(--text);
   }
-  .controls .close:hover {
-    background: #c42b4c;
-  }
-  svg {
-    width: 10px;
-    height: 10px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.2;
+  .win-btn.close:hover {
+    background: var(--danger);
+    color: #fff;
   }
 </style>

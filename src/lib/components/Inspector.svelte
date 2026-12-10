@@ -139,8 +139,8 @@
   }
   h2 {
     margin: 0;
-    font-family: var(--font-display);
-    font-weight: 500;
+    font-family: var(--font-ui);
+    font-weight: 600;
     font-size: 24px;
     line-height: 1.15;
     letter-spacing: -0.01em;
@@ -154,9 +154,9 @@
     gap: var(--s3);
     margin-top: var(--s4);
     padding: var(--s3);
-    border-radius: 12px;
-    border: 1px solid var(--line-strong);
-    background: linear-gradient(135deg, #2a2545, #1d1930);
+    border-radius: var(--r-lg);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
   }
   .ricon {
     display: grid;

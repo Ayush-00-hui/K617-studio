@@ -1,6 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Prizma",
+  "productName": "K617 Studio",
+  "mainBinaryName": "K617",
   "version": "1.0.2",
   "identifier": "io.github.guidin9.prizma",
   "build": {
@@ -14,7 +15,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "Prizma",
+        "title": "K617 Studio",
         "width": 1320,
         "height": 840,
         "minWidth": 1080,
@@ -26,7 +27,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
   "bundle": {
@@ -40,8 +41,8 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "shortDescription": "RGB lighting studio for the Redragon K617 Fizz keyboard",
-    "longDescription": "Prizma is an open-source Windows app for the Redragon K617 Fizz keyboard: the keyboard's own effects with colour, speed and brightness, plus live per-key effects (animations, music visualizer, screen sync, key-press reactions) built from layers.",
+    "shortDescription": "Advanced RGB Control for the Redragon K617 Fizz",
+    "longDescription": "K617 Studio (Advanced RGB Control) is an unofficial, independently developed open-source Windows RGB control studio for the Redragon K617 Fizz keyboard, not affiliated with Redragon. Built upon upstream Prizma by Mert Demirdöven (GPL-3.0-or-later).",
     "publisher": "Guidin9",
     "homepage": "https://github.com/Guidin9/prizma",
     "category": "Utility",

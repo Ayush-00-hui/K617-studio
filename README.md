@@ -1,177 +1,98 @@
-<p align="center">
-  <img src="docs/icon-256.png" width="112" alt="Prizma icon: a keycap lit by a rainbow underglow" />
-</p>
+# K617 Studio
 
-<h1 align="center">Prizma</h1>
+**Advanced RGB Control** for the Redragon K617 Fizz 60% mechanical keyboard.
 
-<p align="center">
-  <b>Open-source RGB lighting software for the Redragon K617 Fizz keyboard (Windows)</b><br/>
-  The keyboard's 20 built-in effects with colour, speed and brightness, plus live per-key effects:<br/>
-  music visualizer, screen colour sync, reactive typing and a layer editor.
-</p>
+K617 Studio is an open-source Windows desktop RGB customization studio built with Rust, Tauri, Svelte 5, TypeScript, and Three.js. It uses volatile per-key USB HID streaming (Effect 21) and restores hardware lighting automatically when stopped or closed—without flashing firmware or writing permanent keyboard memory.
 
-<p align="center">
-  <a href="https://github.com/Guidin9/prizma/releases/latest"><img alt="Download" src="https://img.shields.io/github/v/release/Guidin9/prizma?label=download&sort=semver&color=8f7bff"></a>
-  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-3dd6ff">
-  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-4dff91"></a>
-  <a href="README.tr.md"><img alt="Türkçe" src="https://img.shields.io/badge/README-T%C3%BCrk%C3%A7e-ff3d6e"></a>
-</p>
+> **Disclaimer:** K617 Studio is an independent, unofficial RGB control application for compatible Redragon K617 Fizz keyboards. It is not affiliated with, endorsed by, or sponsored by Redragon.
 
-<p align="center">
-  <img src="docs/k617-demo.webp" width="560" alt="A Redragon K617 Fizz running Prizma's live effects: fire, a rainbow wave, then an aurora layer with red WASD keys on top" /><br/>
-  <sub>The real keyboard running Prizma's live effects: fire, rainbow wave, and an aurora layer with red WASD on top.<br/>
-  Filmed with a desk webcam, which washes the LEDs out: in person the colours are brighter and the motion smoother.</sub>
-</p>
+---
 
-![Prizma showing the Redragon K617 Fizz lighting view with the Neon stream effect](docs/screenshot-lighting.png)
+## Screenshots
 
-Prizma is a small, open-source replacement for the official Redragon K617 software. It talks to the
-keyboard directly over USB HID, never touches the firmware, and runs in the system tray using about
-6 MB of RAM when its window is closed.
+| Overview (Matte Black) | Overview (Matte White) |
+| :---: | :---: |
+| ![Overview Black](docs/screenshots/overview-black.png) | ![Overview White](docs/screenshots/overview-white.png) |
+
+| Music Studio | Per-Key Studio |
+| :---: | :---: |
+| ![Music Studio](docs/screenshots/music-studio.png) | ![Per-Key Studio](docs/screenshots/perkey-studio.png) |
+
+*(Screenshots captured from the production frontend build using the local Blender-generated K617 GLB model.)*
+
+---
+
+## Verified Hardware Compatibility
+
+| Device | USB VID / PID | Layout | Protocol | Verification Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Redragon K617 Fizz** | `258A` / `0049` | 61-key US ANSI (`ansi`) | Volatile Effect 21 per-key HID | USB enumeration & v1.x/Studio builds verified; latest `K617.exe` build pending user physical confirmation |
+| Redragon K617 (TR ISO) | `258A` / `0049` | 62-key Turkish Q (`tr_iso`) | Volatile Effect 21 per-key HID | Layout definition inherited from upstream Prizma |
+
+---
 
 ## Features
 
-**The keyboard's own effects** (stored on the keyboard, work without Prizma running)
+- **Interactive 3D Keyboard:** Blender-generated K617 Fizz 60% GLB model (`static/models/k617.glb`) rendered with Three.js PBR matte ABS materials, Black/Grey/White/Custom body themes, camera presets (`Iso`, `Top`, `Front`, `Cine`, `Close`, `Fit`, `Full`), and four quality modes (`Eco` 2D fallback, `Balanced`, `Ultra`, `Cinematic`).
+- **Per-Key RGB Studio:** Independent colour and brightness for all 61 keys, Select/Brush/Eraser/Eyedropper/Gradient tools, custom key zones, Undo/Redo, JSON preset import/export, and **Sequential Key Test**.
+- **Music Synchronization (30 Effects):** Windows WASAPI loopback audio capture with device selector, 1024/2048/4096 FFT, 7 frequency bands, spectral flux beat/kick/snare/BPM estimation, 6 genre presets (`EDM`, `Phonk`, `Hip-Hop`, `Rock`, `Lo-Fi`, `Cinematic`), Basic/Advanced DSP tabs, and 30 distinct music-reactive effects.
+- **Animation Library (50+ Effects):** Procedural space, natural, fire/energy, cyberpunk, motion, and abstract animations with search, category filters, favourites, and recently used tracking.
+- **Typing-Reactive & System-Reactive Lighting:** 17 typing-reactive effects (transient scan codes only—zero keylogging) and 5 system-reactive effects (CPU, RAM, GPU, Battery, Caps Lock).
+- **Multi-Layer Composition & Creator Studio:** Combine layers with `Normal`, `Add`, `Max`, `Multiply`, and `Screen` blend modes, opacity, and per-key masks, or author multi-track keyframe timelines with easing curves.
+- **Opt-In Screen Sync:** Multi-monitor GDI capture with region selection, black-bar detection, saturation control, and 15/30/60 FPS cap (never saved or uploaded).
+- **Profiles & Presets:** 26 built-in curated presets across Gaming, Productivity, Music, and Ambient categories, plus custom multi-layer scene management.
+- **Hardware Diagnostics & Safety:** Live Render FPS, HID frame timing, duplicate-frame skip counts, 25% R/G/B channel tests, local diagnostic JSON export, system tray **Stop & Restore Lighting**, and **Emergency Stop & Restore**.
 
-- All 20 built-in effects of the K617 Fizz, under the names the official software uses: Fixed on,
-  Respire, Rainbow, Flash away, Raindrops, Rainbow wheel, Ripples shining, Stars twinkle, Shadow
-  disappear, Retro snake, Neon stream, Reaction, Sine wave, Retinue scanning, Rotating windmill,
-  Colorful waterfall, Blossoming, Rotating storm, Collision and Perfect, plus Off.
-- Single colour or multicolour, 5 speed levels, 5 brightness levels, reverse direction.
-- Every effect remembers its own colour, speed and brightness, exactly like the keyboard does.
-- Saved to both of the keyboard's key profiles, so switching profiles (for example an Fn-lock layer)
-  never changes the lighting.
-- Previews modelled on camera footage of the real keyboard; effects that only react to key presses
-  (Flash away, Ripples shining, Reaction, Perfect) are clearly marked, because they stay dark until
-  you type.
+---
 
-**Live effects** (rendered by Prizma at 60 fps and streamed to the keyboard per key; click an effect and it starts on the keyboard)
+## Download & Installation
 
-- Animations: solid colour, rainbow wave (7 directions), spiral, aurora, plasma, breathing
-  gradient, stardust, Matrix rain, fire.
-- Music visualizer: spectrum, bass pulse and VU meter, driven by whatever your PC is playing
-  (WASAPI loopback, no microphone).
-- Screen colour sync: each part of the screen lends its colour to the keys below it (Ambilight-style).
-- Reactive typing: ripple, trail and a typing heatmap.
-- Layer editor: stack effects, limit each layer to some keys (WASD, numbers, letters, modifiers,
-  space bar, or any keys you click on the keyboard), blend them (cover, add, lighten), set the
-  opacity, and save the result as named scenes.
+Download binaries from the **GitHub Releases** page:
+- **Portable:** `K617.exe` (run directly, no installation required)
+- **Installers:** `K617-Setup.exe` (NSIS) or `K617-Setup.msi` (MSI)
 
-![Prizma layer editor: a red WASD layer on top of a fire effect](docs/screenshot-layers.png)
+> **Unsigned Binary Notice:** Local/community release executables and installers are **unsigned**. Windows SmartScreen may display an unrecognized-app prompt on first launch.
 
-**Everything else**
+### System Requirements
+- Windows 10 / 11 (64-bit) with WebView2 Runtime
+- Redragon K617 Fizz (`USB\VID_258A&PID_0049`)
+- Close official Redragon software before running K617 Studio so it can open the keyboard HID interface
 
-- Colour correction for the K617's LEDs: its blue LEDs are much stronger than red and green and the
-  keyboard drives them without a gamma curve, so plain screen colours look washed out (warm yellow
-  turns white). Prizma corrects for both, tuned by eye on the real keyboard.
-- Turkish Q (ISO) and US (ANSI) layouts; effects use where each key physically is.
-- English and Turkish interface (follows your Windows language, switchable in Settings).
-- Tray icon; starts with Windows (switchable in Settings). The last live effect carries on after a
-  restart or when the keyboard is plugged back in, until you stop it.
-- Light on resources: closing the window shuts the interface down completely. Measured on the
-  release build: about 6 MB RAM and ~0 % CPU in the tray, even with a live effect running.
+---
 
-## Download and install
+## Build From Source
 
-1. Download **`Prizma_<version>_x64-setup.exe`** (or the `.msi`) from the
-   [latest release](https://github.com/Guidin9/prizma/releases/latest).
-2. Run it. Windows SmartScreen may warn because the installer is not code-signed: choose
-   *More info → Run anyway*.
-3. Close the official Redragon software while you use Prizma; both talk to the same USB interface.
+Prerequisites: **Node.js 20+ LTS**, **Rust & Cargo**, **Microsoft C++ Build Tools + Windows 10/11 SDK**, **WebView2 Runtime**.
 
-Requires Windows 10 or 11 (64-bit). The installer fetches Microsoft Edge WebView2 if it is missing
-(it is built into Windows 11).
-
-## Compatibility
-
-| Keyboard | Status |
-|---|---|
-| Redragon K617 Fizz, wired (USB `258A:0049`, SinoWealth SH68F90A), Turkish Q (ISO) | Tested |
-| Redragon K617 Fizz, US ANSI | Layout included from the official software's key map; not tested on hardware yet |
-| Other Redragon models | Not supported |
-
-Prizma looks for USB `258A:0049`. Other keyboards that share this ID may answer but are not expected
-to work. Reports from other K617 variants are welcome in the issues.
-
-## FAQ
-
-**Is there an alternative to the official Redragon K617 software?**
-Yes. Prizma is a free, open-source alternative for the K617 Fizz on Windows. It sets the built-in
-effects and adds live effects the official app does not have, such as a music visualizer, screen
-colour sync and layered per-key lighting.
-
-**How do I change the RGB lighting of my Redragon K617 Fizz without the official app?**
-Install Prizma, pick an effect under *Lighting*, adjust colour, speed and brightness, and press
-*Apply to keyboard*. The setting is stored on the keyboard and stays after you close Prizma or
-plug the keyboard into another PC.
-
-**Can the K617 Fizz lighting react to music?**
-Yes, with Prizma's live effects (*Live → Music*): spectrum, bass pulse or VU meter, following the
-sound your PC plays. Live effects run while Prizma is running (also from the tray) and come back by themselves after a
-restart or a replug.
-
-**Does the K617 Fizz support per-key RGB?**
-Yes. The keyboard accepts per-key colour frames over USB; Prizma uses them for its live effects and
-the layer editor (for example red WASD on top of an animation).
-
-**Why does yellow look white on my K617?**
-The keyboard drives its LEDs linearly and its blue LEDs are strong, so the small amount of blue in
-warm screen colours comes out several times too bright. Prizma applies gamma and blue-balance correction before
-sending colours.
-
-**Some effects stay dark. Is the keyboard broken?**
-No. Flash away, Ripples shining, Reaction and Perfect only light up when you press keys.
-
-**Can Prizma damage my keyboard?**
-Prizma never writes the firmware. It writes the same settings blocks the official software writes,
-reads them back first, and changes only the bytes it needs. Live effects are not saved to the
-keyboard at all.
-
-**Does it work on Linux or macOS?**
-Not yet. Prizma uses Windows APIs (HID collections, WASAPI loopback, screen capture).
-
-## Privacy
-
-- No network access, no telemetry, no accounts.
-- Reactive effects use a passive Windows keyboard hook to know *which key position* was pressed.
-  Nothing you type is stored, logged or sent anywhere; the hook only starts when a reactive effect
-  is active.
-- Music effects read only the loudness of what your PC plays (no microphone). Screen sync reads a
-  tiny 96×36 downscaled image of the screen in memory.
-
-## How it works
-
-The K617 Fizz exposes HID feature reports on interface 1: a settings block (effect, speed,
-brightness and colour index per effect, for both key profiles), a palette block, and a volatile
-382-byte per-key colour frame. The firmware applies a settings write immediately; per-key frames
-switch it to host-driven mode until a built-in effect is applied again. Prizma's live engine is
-written in Rust (Tauri 2) and renders scenes at 60 fps; the interface is SvelteKit.
-
-## Build from source
-
-```
-npm install
-npm run tauri dev      # development
-npm run tauri build    # installers in src-tauri/target/release/bundle
+```powershell
+npm ci
+npm run check
+cargo test --manifest-path src-tauri/Cargo.toml
+npm run tauri build
 ```
 
-Needs Node.js, Rust (MSVC toolchain), Visual Studio Build Tools and WebView2.
+Outputs are generated under `src-tauri/target/release/K617.exe` and `src-tauri/target/release/bundle/`.
 
-## Roadmap
+---
 
-- Per-game / per-app automatic scenes
-- System meters on the keys (CPU, GPU, RAM)
-- Key remapping and macros
+## Architecture & Tech Stack
 
-## Credits
+- **Frontend:** Svelte 5, SvelteKit (`@sveltejs/adapter-static`), TypeScript, Three.js (`GLTFLoader`, `OrbitControls`, `UnrealBloomPass`), Lucide Icons, Inter Variable font
+- **Backend:** Rust, Tauri v2, `hidapi` (Windows native), `windows` crate (WASAPI loopback, GDI multi-monitor capture, low-level passive hook, system telemetry)
+- **3D Asset Pipeline:** Reusable Blender Python generator (`scripts/generate_k617_glb.py`) → `scripts/k617_fizz.blend` → `static/models/k617.glb`
 
-- Protocol research: [fizzctl](https://github.com/ayoubdya/fizzctl) (MIT) and our own analysis of
-  the keyboard firmware.
-- Flash tooling used during research: [sinowisp](https://github.com/karstx/sinowisp).
+---
 
-Redragon and K617 Fizz are trademarks of their owners. Prizma is an independent project and is not
-affiliated with or endorsed by Redragon.
+## Security, Privacy & Known Limitations
 
-## License
+- **Local-Only Processing:** Zero telemetry uploads, zero runtime CDN/network requests, strict Tauri CSP (`tauri.conf.json`), standard user privileges only.
+- **No Firmware Writes:** Uses volatile host per-key RGB frames only; never writes to keyboard flash memory.
+- **Known Limitations:** See [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) and [USER_GUIDE.md](docs/USER_GUIDE.md).
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+---
+
+## Attribution & License
+
+K617 Studio is licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)**. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Based on upstream **Prizma** by **Mert Demirdöven** (`https://github.com/Guidin9/prizma`). Original copyright notices and GPL-3.0-or-later terms are preserved.

@@ -305,7 +305,7 @@
   }
   h2 {
     margin: 0;
-    font-family: var(--font-display);
+    font-family: var(--font-ui);
     font-weight: 500;
     font-size: 20px;
     line-height: 1.15;
@@ -327,7 +327,7 @@
     color: var(--muted);
   }
   .val {
-    font-family: var(--font-display);
+    font-family: var(--font-ui);
     font-weight: 400;
     color: var(--text);
   }

@@ -63,8 +63,18 @@ pub fn load(json: &str, id: &str) -> Option<Layout> {
         .into_iter()
         .enumerate()
         .map(|(i, k)| {
-            let rects: Vec<[f32; 4]> =
-                k.rects.iter().map(|r| [(r[0] - x0) / w, (r[1] - y0) / h, (r[2] - x0) / w, (r[3] - y0) / h]).collect();
+            let rects: Vec<[f32; 4]> = k
+                .rects
+                .iter()
+                .map(|r| {
+                    [
+                        (r[0] - x0) / w,
+                        (r[1] - y0) / h,
+                        (r[2] - x0) / w,
+                        (r[3] - y0) / h,
+                    ]
+                })
+                .collect();
             let rx0 = rects.iter().map(|r| r[0]).fold(f32::MAX, f32::min);
             let rx1 = rects.iter().map(|r| r[2]).fold(f32::MIN, f32::max);
             let ry0 = rects.iter().map(|r| r[1]).fold(f32::MAX, f32::min);
@@ -80,7 +90,11 @@ pub fn load(json: &str, id: &str) -> Option<Layout> {
             }
         })
         .collect();
-    Some(Layout { id: raw.id, keys, aspect: h / w })
+    Some(Layout {
+        id: raw.id,
+        keys,
+        aspect: h / w,
+    })
 }
 
 /// Windows set-1 scan code (with the extended flag in bit 8) for a vendor ANSI key name, plus

@@ -1,28 +1,37 @@
-@import '@fontsource-variable/unbounded';
-@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/inter';
 
-:root {
-  /* obsidian violet: the room the keyboard glows in */
-  --ink: #0e0c18;
-  --surface: #171427;
-  --raised: #211d36;
-  --line: #2e2948;
-  --line-strong: #463e6c;
-  --text: #ece8f7;
-  --muted: #9a93b8;
-  --faint: #6c6590;
-  --danger: #ff6b8b;
-  --ok: #7dffc1;
+:root,
+:root[data-theme='dark'] {
+  --bg-main: #101112;
+  --bg-sidebar: #141516;
+  --bg-panel: #191B1D;
+  --bg-elevated: #222426;
+  --border: #2B2D30;
+  --border-strong: #3A3D42;
+  --text: #F4F4F5;
+  --text-secondary: #A1A1AA;
+  --text-muted: #71717A;
+  --accent: #D4D4D8;
+  --accent-fg: #101112;
+  --ok: #38A879;
+  --danger: #D94A4A;
+  --danger-bg: rgba(217, 74, 74, 0.12);
 
-  /* the spectrum is the accent; it only appears where something is selected or applied */
-  --spectrum: linear-gradient(90deg, #ff3d6e, #ff9d2e, #ffe14d, #4dff91, #3dd6ff, #6b5cff, #d24dff);
+  /* Compatibility aliases */
+  --ink: var(--bg-main);
+  --surface: var(--bg-panel);
+  --raised: var(--bg-elevated);
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+  --muted: var(--text-secondary);
+  --faint: var(--text-muted);
 
-  --font-display: 'Unbounded Variable', 'Segoe UI', sans-serif;
-  --font-ui: 'Manrope Variable', 'Segoe UI', sans-serif;
+  --font-ui: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Consolas, monospace;
 
-  --r-key: 7px;
-  --r-panel: 14px;
-  --r-pill: 999px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
 
   --s1: 4px;
   --s2: 8px;
@@ -30,9 +39,37 @@
   --s4: 16px;
   --s5: 24px;
   --s6: 32px;
-  --s7: 48px;
+
+  --ease: 150ms cubic-bezier(0.2, 0, 0, 1);
 
   color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg-main: #F6F7F8;
+  --bg-sidebar: #EFF1F3;
+  --bg-panel: #FFFFFF;
+  --bg-elevated: #E8EBEE;
+  --border: #D5D9DF;
+  --border-strong: #BCC2CA;
+  --text: #111315;
+  --text-secondary: #535961;
+  --text-muted: #848B94;
+  --accent: #181A1D;
+  --accent-fg: #FFFFFF;
+  --ok: #25855A;
+  --danger: #C53030;
+  --danger-bg: rgba(197, 48, 48, 0.10);
+
+  --ink: var(--bg-main);
+  --surface: var(--bg-panel);
+  --raised: var(--bg-elevated);
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+  --muted: var(--text-secondary);
+  --faint: var(--text-muted);
+
+  color-scheme: light;
 }
 
 * {
@@ -43,24 +80,74 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--ink);
+  background: var(--bg-main);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   user-select: none;
 }
 
-button {
+button,
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
 
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
 :focus-visible {
-  outline: 2px solid #3dd6ff;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--border);
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 1px solid var(--border-strong);
+  transition: transform var(--ease);
+}
+
+input[type='range']::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
 }
 
 @media (prefers-reduced-motion: reduce) {

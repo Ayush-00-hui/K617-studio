@@ -1,12 +1,15 @@
 [package]
-name = "prizma"
+name = "k617-studio"
 version = "1.0.2"
-description = "Prizma - open-source RGB lighting studio for the Redragon K617 Fizz keyboard"
+description = "K617 Studio — Advanced RGB Control for the Redragon K617 Fizz (unofficial, not affiliated with Redragon)"
 authors = ["Mert Demirdöven"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Guidin9/prizma"
-homepage = "https://github.com/Guidin9/prizma"
 edition = "2021"
+
+[[bin]]
+name = "K617"
+path = "src/main.rs"
 
 [lib]
 name = "prizma_lib"
@@ -27,11 +30,18 @@ parking_lot = "0.12"
 anyhow = "1"
 log = "0.4"
 windows = { version = "0.62", features = [
+  "Win32_Devices_FunctionDiscovery",
   "Win32_Foundation",
   "Win32_Media",
   "Win32_Media_Audio",
   "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
   "Win32_System_LibraryLoader",
+  "Win32_System_Power",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_WindowsAndMessaging",
   "Win32_Graphics_Gdi", "Win32_Globalization",
 ] }

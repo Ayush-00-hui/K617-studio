@@ -35,6 +35,10 @@ const dict = {
   'nav.sections': { tr: 'Bölümler', en: 'Sections' },
   'nav.light': { tr: 'Işık', en: 'Lighting' },
   'nav.live': { tr: 'Canlı', en: 'Live' },
+  'nav.library': { tr: 'Kitaplık', en: 'Library' },
+  'nav.creator': { tr: 'Oluşturucu', en: 'Creator' },
+  'nav.music': { tr: 'Müzik', en: 'Music' },
+  'nav.perkey': { tr: 'Tek Tuş', en: 'Per-Key' },
   'nav.liveRunning': { tr: 'Canlı efekt çalışıyor', en: 'Live effect running' },
   'nav.settings': { tr: 'Ayarlar', en: 'Settings' },
 
@@ -47,11 +51,11 @@ const dict = {
   'bar.minimize': { tr: 'Küçült', en: 'Minimize' },
   'bar.maximize': { tr: 'Büyüt', en: 'Maximize' },
   'bar.toTray': { tr: 'Tepsiye küçült', en: 'Close to tray' },
-  'bar.toTrayHint': { tr: 'Prizma tepside çalışmaya devam eder', en: 'Prizma keeps running in the tray' },
+  'bar.toTrayHint': { tr: 'K617 Studio tepside çalışmaya devam eder', en: 'K617 Studio keeps running in the tray' },
 
   // lighting view
   'light.pressNote': { tr: 'Tuşa basınca çalışır · ön izlemede sanal tuş basışları', en: 'Reacts to key presses · the preview shows simulated presses' },
-  'light.plugIn': { tr: 'Klavyeyi tak; Prizma onu kendisi bulur.', en: 'Plug in the keyboard; Prizma finds it on its own.' },
+  'light.plugIn': { tr: 'Klavyeyi tak; K617 Studio onu kendisi bulur.', en: 'Plug in the keyboard; K617 Studio finds it on its own.' },
   'light.liveRunning': { tr: 'Klavyede şu an canlı bir efekt çalışıyor. Buradan bir efekt uygularsan canlı efekt durur.', en: 'A live effect is running on the keyboard. Applying an effect here stops it.' },
   'light.stripAria': { tr: 'Klavyenin kendi efektleri', en: "The keyboard's own effects" },
   'light.strip': { tr: 'Klavyenin efektleri', en: 'Keyboard effects' },
@@ -132,7 +136,7 @@ const dict = {
   'lp.speed': { tr: 'Hız', en: 'Speed' },
   'lp.scale': { tr: 'Desen boyu', en: 'Pattern size' },
   'lp.brightness': { tr: 'Parlaklık', en: 'Brightness' },
-  'lp.note': { tr: "Canlı efektler Prizma açıkken çalışır; pencereyi kapatınca tepside sürer. Prizma yeniden açılınca ya da klavye yeniden takılınca kaldığı yerden devam eder. Durdurduğunda klavye kendi efektine döner.", en: 'Live effects run while Prizma is open and keep going in the tray when you close the window. They pick up where they left off when Prizma starts again or the keyboard is plugged back in. Stop them and the keyboard goes back to its own effect.' },
+  'lp.note': { tr: "Canlı efektler K617 Studio açıkken çalışır; pencereyi kapatınca tepside sürer. K617 Studio yeniden açılınca ya da klavye yeniden takılınca kaldığı yerden devam eder. Durdurduğunda klavye kendi efektine döner.", en: 'Live effects run while K617 Studio is open and keep going in the tray when you close the window. They pick up where they left off when K617 Studio starts again or the keyboard is plugged back in. Stop them and the keyboard goes back to its own effect.' },
   'lp.running': { tr: 'Klavyede çalışıyor; değişiklikler anında yansır.', en: 'Running on the keyboard; changes show up instantly.' },
   'lp.stopping': { tr: 'Durduruluyor…', en: 'Stopping…' },
   'lp.stop': { tr: 'Durdur ve klavyenin efektine dön', en: "Stop and return to the keyboard's effect" },
@@ -145,7 +149,7 @@ const dict = {
   'set.layoutHint': { tr: 'Efektler tuşların gerçek yerine göre hesaplanır; klavyendeki dizilimi seç.', en: 'Effects follow where the keys really are; pick the layout of your keyboard.' },
   'set.language': { tr: 'Dil', en: 'Language' },
   'set.startup': { tr: 'Başlangıç', en: 'Startup' },
-  'set.autostart': { tr: "Windows açılınca Prizma'yı tepside başlat", en: 'Start Prizma in the tray when Windows starts' },
+  'set.autostart': { tr: "Windows açılınca K617 Studio'yu tepside başlat", en: 'Start K617 Studio in the tray when Windows starts' },
   'set.autostartHint': { tr: 'Oturum açınca tepsi simgesi hazır olur ve son canlı efektin kaldığı yerden sürer.', en: 'The tray icon is ready when you sign in and your last live effect carries on where it left off.' },
 
   // errors coming from the app core (mapped from its fixed English messages)

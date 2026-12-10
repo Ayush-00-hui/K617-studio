@@ -23,6 +23,10 @@ pub enum Blend {
     Add,
     /// keeps whichever is brighter, per channel
     Max,
+    /// darkens by multiplying channel ratios
+    Multiply,
+    /// brightens softly like photographic screen blending
+    Screen,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq)]
@@ -38,6 +42,8 @@ pub struct Layer {
     pub keys: Vec<String>,
     #[serde(default = "yes")]
     pub visible: bool,
+    #[serde(default = "one")]
+    pub speed: f32,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Default)]
@@ -50,12 +56,24 @@ pub struct Scene {
 impl Scene {
     #[cfg(test)]
     pub fn single(effect: SwEffect) -> Self {
-        Scene { layers: vec![Layer { effect, opacity: 1.0, blend: Blend::Normal, keys: Vec::new(), visible: true }] }
+        Scene {
+            layers: vec![Layer {
+                effect,
+                opacity: 1.0,
+                blend: Blend::Normal,
+                keys: Vec::new(),
+                visible: true,
+                speed: 1.0,
+            }],
+        }
     }
 
     /// Effect kinds of the visible layers (decides which inputs must run).
     pub fn kinds(&self) -> impl Iterator<Item = &str> {
-        self.layers.iter().filter(|l| l.visible).map(|l| l.effect.kind.as_str())
+        self.layers
+            .iter()
+            .filter(|l| l.visible)
+            .map(|l| l.effect.kind.as_str())
     }
 }
 
@@ -66,7 +84,14 @@ pub struct SceneState {
 }
 
 /// Render every visible layer and blend them, bottom to top, into `out` (one colour per key).
-pub fn render(scene: &Scene, layout: &Layout, t: f32, inp: &Inputs, st: &mut SceneState, out: &mut Vec<Rgb>) {
+pub fn render(
+    scene: &Scene,
+    layout: &Layout,
+    t: f32,
+    inp: &Inputs,
+    st: &mut SceneState,
+    out: &mut Vec<Rgb>,
+) {
     let n = layout.keys.len();
     out.clear();
     out.resize(n, [0.0; 3]);
@@ -75,7 +100,14 @@ pub fn render(scene: &Scene, layout: &Layout, t: f32, inp: &Inputs, st: &mut Sce
         if !layer.visible || layer.opacity <= 0.0 {
             continue;
         }
-        effects::render(&layer.effect, layout, t, inp, ls, buf);
+        effects::render(
+            &layer.effect,
+            layout,
+            t * layer.speed.clamp(0.1, 5.0),
+            inp,
+            ls,
+            buf,
+        );
         let a = layer.opacity.clamp(0.0, 1.0);
         for (i, key) in layout.keys.iter().enumerate() {
             if !layer.keys.is_empty() && !layer.keys.iter().any(|k| *k == key.ansi) {
@@ -86,6 +118,14 @@ pub fn render(scene: &Scene, layout: &Layout, t: f32, inp: &Inputs, st: &mut Sce
                 Blend::Normal => [0, 1, 2].map(|c| below[c] + (top[c] - below[c]) * a),
                 Blend::Add => [0, 1, 2].map(|c| (below[c] + top[c] * a).min(255.0)),
                 Blend::Max => [0, 1, 2].map(|c| below[c].max(top[c] * a)),
+                Blend::Multiply => [0, 1, 2].map(|c| {
+                    let mul = (below[c] * top[c]) / 255.0;
+                    below[c] + (mul - below[c]) * a
+                }),
+                Blend::Screen => [0, 1, 2].map(|c| {
+                    let scr = 255.0 - ((255.0 - below[c]) * (255.0 - top[c])) / 255.0;
+                    below[c] + (scr - below[c]) * a
+                }),
             };
         }
     }
@@ -97,15 +137,32 @@ mod tests {
     use crate::engine::effects::{AudioLevels, ScreenGrid};
 
     fn solid(rgb: [u8; 3]) -> SwEffect {
-        SwEffect { kind: "solid".into(), speed: 1.0, brightness: 1.0, colours: vec![rgb], direction: String::new(), scale: 1.0 }
+        SwEffect {
+            kind: "solid".into(),
+            colours: vec![rgb],
+            direction: String::new(),
+            ..Default::default()
+        }
     }
 
     fn run(scene: &Scene) -> (Layout, Vec<Rgb>) {
         let layout = crate::layout::load(crate::k617::LAYOUTS_JSON, "tr_iso").unwrap();
         let (audio, screen) = (AudioLevels::default(), ScreenGrid::default());
-        let inp = Inputs { presses: &[], audio: &audio, screen: &screen };
+        let inp = Inputs {
+            presses: &[],
+            audio: &audio,
+            screen: &screen,
+            system: &Default::default(),
+        };
         let mut out = Vec::new();
-        render(scene, &layout, 0.5, &inp, &mut SceneState::default(), &mut out);
+        render(
+            scene,
+            &layout,
+            0.5,
+            &inp,
+            &mut SceneState::default(),
+            &mut out,
+        );
         (layout, out)
     }
 
@@ -117,7 +174,10 @@ mod tests {
     #[test]
     fn masked_layer_only_touches_its_keys() {
         let mut scene = Scene::single(solid([0, 0, 255]));
-        scene.layers.push(Layer { keys: vec!["W".into(), "A".into(), "S".into(), "D".into()], ..Scene::single(solid([255, 0, 0])).layers[0].clone() });
+        scene.layers.push(Layer {
+            keys: vec!["W".into(), "A".into(), "S".into(), "D".into()],
+            ..Scene::single(solid([255, 0, 0])).layers[0].clone()
+        });
         let (layout, out) = run(&scene);
         assert_eq!(at(&layout, &out, "W"), [255, 0, 0]);
         assert_eq!(at(&layout, &out, "D"), [255, 0, 0]);
@@ -127,7 +187,11 @@ mod tests {
     #[test]
     fn blend_modes() {
         let mut scene = Scene::single(solid([100, 0, 0]));
-        let top = |blend, opacity| Layer { blend, opacity, ..Scene::single(solid([0, 200, 0])).layers[0].clone() };
+        let top = |blend, opacity| Layer {
+            blend,
+            opacity,
+            ..Scene::single(solid([0, 200, 0])).layers[0].clone()
+        };
         scene.layers.push(top(Blend::Normal, 0.5));
         let (l, out) = run(&scene);
         assert_eq!(at(&l, &out, "Q"), [50, 100, 0]);
@@ -137,12 +201,29 @@ mod tests {
         scene.layers[1] = top(Blend::Max, 0.25);
         let (l, out) = run(&scene);
         assert_eq!(at(&l, &out, "Q"), [100, 50, 0]);
+        scene.layers[0] = Layer {
+            blend: Blend::Normal,
+            opacity: 1.0,
+            keys: vec![],
+            visible: true,
+            speed: 1.0,
+            effect: solid([100, 200, 50]),
+        };
+        scene.layers[1] = top(Blend::Multiply, 1.0);
+        let (l, out) = run(&scene);
+        assert_eq!(at(&l, &out, "Q"), [0, 157, 0]);
+        scene.layers[1] = top(Blend::Screen, 1.0);
+        let (l, out) = run(&scene);
+        assert_eq!(at(&l, &out, "Q"), [100, 243, 50]);
     }
 
     #[test]
     fn hidden_layers_are_skipped() {
         let mut scene = Scene::single(solid([10, 20, 30]));
-        scene.layers.push(Layer { visible: false, ..Scene::single(solid([255, 255, 255])).layers[0].clone() });
+        scene.layers.push(Layer {
+            visible: false,
+            ..Scene::single(solid([255, 255, 255])).layers[0].clone()
+        });
         let (l, out) = run(&scene);
         assert_eq!(at(&l, &out, "Space"), [10, 20, 30]);
     }

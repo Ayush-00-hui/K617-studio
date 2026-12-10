@@ -32,27 +32,153 @@ pub struct EffectInfo {
 }
 
 pub const EFFECTS: &[EffectInfo] = &[
-    EffectInfo { id: 0x01, key: "fixed", name: "Sabit", animated: false, colour: true },
-    EffectInfo { id: 0x02, key: "respire", name: "Nefes", animated: true, colour: true },
-    EffectInfo { id: 0x03, key: "rainbow", name: "Gökkuşağı", animated: true, colour: true },
-    EffectInfo { id: 0x04, key: "flash_away", name: "Uçup giden", animated: true, colour: true },
-    EffectInfo { id: 0x05, key: "raindrops", name: "Yağmur damlaları", animated: true, colour: true },
-    EffectInfo { id: 0x06, key: "rainbow_wheel", name: "Gökkuşağı çarkı", animated: true, colour: true },
-    EffectInfo { id: 0x07, key: "ripples", name: "Parlayan halkalar", animated: true, colour: true },
-    EffectInfo { id: 0x08, key: "stars", name: "Yıldız pırıltısı", animated: true, colour: true },
-    EffectInfo { id: 0x09, key: "shadow", name: "Kaybolan gölge", animated: true, colour: true },
-    EffectInfo { id: 0x0A, key: "snake", name: "Retro yılan", animated: true, colour: true },
-    EffectInfo { id: 0x0B, key: "neon", name: "Neon akış", animated: true, colour: true },
-    EffectInfo { id: 0x0C, key: "reaction", name: "Tepki", animated: true, colour: true },
-    EffectInfo { id: 0x0D, key: "sine", name: "Sinüs dalgası", animated: true, colour: true },
-    EffectInfo { id: 0x0E, key: "scan", name: "Tarama", animated: true, colour: true },
-    EffectInfo { id: 0x0F, key: "windmill", name: "Yel değirmeni", animated: true, colour: true },
-    EffectInfo { id: 0x10, key: "waterfall", name: "Renkli şelale", animated: true, colour: true },
-    EffectInfo { id: 0x11, key: "blossom", name: "Çiçek açma", animated: true, colour: true },
-    EffectInfo { id: 0x12, key: "storm", name: "Dönen fırtına", animated: true, colour: true },
-    EffectInfo { id: 0x13, key: "collision", name: "Çarpışma", animated: true, colour: true },
-    EffectInfo { id: 0x14, key: "perfect", name: "Mükemmel", animated: true, colour: true },
-    EffectInfo { id: OFF, key: "off", name: "Kapalı", animated: false, colour: false },
+    EffectInfo {
+        id: 0x01,
+        key: "fixed",
+        name: "Sabit",
+        animated: false,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x02,
+        key: "respire",
+        name: "Nefes",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x03,
+        key: "rainbow",
+        name: "Gökkuşağı",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x04,
+        key: "flash_away",
+        name: "Uçup giden",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x05,
+        key: "raindrops",
+        name: "Yağmur damlaları",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x06,
+        key: "rainbow_wheel",
+        name: "Gökkuşağı çarkı",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x07,
+        key: "ripples",
+        name: "Parlayan halkalar",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x08,
+        key: "stars",
+        name: "Yıldız pırıltısı",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x09,
+        key: "shadow",
+        name: "Kaybolan gölge",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x0A,
+        key: "snake",
+        name: "Retro yılan",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x0B,
+        key: "neon",
+        name: "Neon akış",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x0C,
+        key: "reaction",
+        name: "Tepki",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x0D,
+        key: "sine",
+        name: "Sinüs dalgası",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x0E,
+        key: "scan",
+        name: "Tarama",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x0F,
+        key: "windmill",
+        name: "Yel değirmeni",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x10,
+        key: "waterfall",
+        name: "Renkli şelale",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x11,
+        key: "blossom",
+        name: "Çiçek açma",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x12,
+        key: "storm",
+        name: "Dönen fırtına",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x13,
+        key: "collision",
+        name: "Çarpışma",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: 0x14,
+        key: "perfect",
+        name: "Mükemmel",
+        animated: true,
+        colour: true,
+    },
+    EffectInfo {
+        id: OFF,
+        key: "off",
+        name: "Kapalı",
+        animated: false,
+        colour: false,
+    },
 ];
 
 pub fn info(id: u8) -> Option<&'static EffectInfo> {
@@ -93,7 +219,13 @@ pub fn decode_id(exec: &[u8], mode: &[u8], id: u8) -> HwEffect {
     } else {
         None
     };
-    HwEffect { id, colour, speed: ((b >> 4) & 0x07) + 1, brightness: b & 0x0F, reverse: a & 0x80 != 0 }
+    HwEffect {
+        id,
+        colour,
+        speed: ((b >> 4) & 0x07) + 1,
+        brightness: b & 0x0F,
+        reverse: a & 0x80 != 0,
+    }
 }
 
 /// Patch EXEC and MODE frames so BOTH profiles show `e`. Single colours go into palette slot 0.
@@ -118,7 +250,10 @@ pub fn encode(exec: &mut [u8], mode: &mut [u8], e: &HwEffect) {
 
 /// Stored settings of every effect in the catalogue, in catalogue order.
 pub fn decode_all(exec: &[u8], mode: &[u8]) -> Vec<HwEffect> {
-    EFFECTS.iter().map(|e| decode_id(exec, mode, e.id)).collect()
+    EFFECTS
+        .iter()
+        .map(|e| decode_id(exec, mode, e.id))
+        .collect()
 }
 
 /// True when both profile records carry a valid signature (an invalid record makes the
@@ -153,7 +288,13 @@ mod tests {
     #[test]
     fn roundtrip_and_both_profiles() {
         let (mut exec, mut mode) = blank();
-        let e = HwEffect { id: 0x0B, colour: Some([61, 214, 255]), speed: 4, brightness: 3, reverse: true };
+        let e = HwEffect {
+            id: 0x0B,
+            colour: Some([61, 214, 255]),
+            speed: 4,
+            brightness: 3,
+            reverse: true,
+        };
         encode(&mut exec, &mut mode, &e);
         assert_eq!(decode(&exec, &mode), e);
         for p in 0..2 {
@@ -169,7 +310,13 @@ mod tests {
     #[test]
     fn multicolour_and_fixed_on_matches_fizzctl_offsets() {
         let (mut exec, mut mode) = blank();
-        let e = HwEffect { id: 1, colour: None, speed: 1, brightness: 4, reverse: false };
+        let e = HwEffect {
+            id: 1,
+            colour: None,
+            speed: 1,
+            brightness: 4,
+            reverse: false,
+        };
         encode(&mut exec, &mut mode, &e);
         // fizzctl: EXEC[21] effect id, EXEC[38 + 2*(id-1)] colour toggle, EXEC[39 + 2*(id-1)] speed/bright
         assert_eq!(exec[21], 1);
@@ -181,8 +328,20 @@ mod tests {
     #[test]
     fn each_effect_keeps_its_own_settings() {
         let (mut exec, mut mode) = blank();
-        let a = HwEffect { id: 0x02, colour: Some([0, 255, 0]), speed: 2, brightness: 1, reverse: false };
-        let b = HwEffect { id: 0x03, colour: None, speed: 5, brightness: 4, reverse: true };
+        let a = HwEffect {
+            id: 0x02,
+            colour: Some([0, 255, 0]),
+            speed: 2,
+            brightness: 1,
+            reverse: false,
+        };
+        let b = HwEffect {
+            id: 0x03,
+            colour: None,
+            speed: 5,
+            brightness: 4,
+            reverse: true,
+        };
         encode(&mut exec, &mut mode, &a);
         encode(&mut exec, &mut mode, &b);
         assert_eq!(decode(&exec, &mode), b);

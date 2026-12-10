@@ -40,7 +40,10 @@ pub struct Settings {
 pub fn read_settings(dev: &K617) -> Result<Settings> {
     let exec = dev.read_block(Block::Exec)?;
     let mode = dev.read_block(Block::Mode)?;
-    Ok(Settings { current: effects::decode(&exec, &mode), stored: effects::decode_all(&exec, &mode) })
+    Ok(Settings {
+        current: effects::decode(&exec, &mode),
+        stored: effects::decode_all(&exec, &mode),
+    })
 }
 
 pub fn current_effect(dev: &K617) -> Result<HwEffect> {
@@ -60,7 +63,9 @@ pub fn apply_effect(dev: &K617, e: &HwEffect) -> Result<()> {
         // would reset all settings to defaults when the Fn lock switches profiles.
         effects::mirror_profiles(&mut exec, &mut mode);
         if !effects::records_valid(&exec) {
-            return Err(anyhow!("settings sector has no valid profile record; not writing"));
+            return Err(anyhow!(
+                "settings sector has no valid profile record; not writing"
+            ));
         }
     }
     effects::encode(&mut exec, &mut mode, e);
@@ -77,11 +82,15 @@ pub fn apply_effect(dev: &K617, e: &HwEffect) -> Result<()> {
     for _ in 0..10 {
         sleep(Duration::from_millis(150));
         let back = dev.read_block(Block::Exec)?;
-        if back[effects::HDR + effects::REC[0] + 5] == e.id && back[effects::HDR + effects::REC[1] + 5] == e.id {
+        if back[effects::HDR + effects::REC[0] + 5] == e.id
+            && back[effects::HDR + effects::REC[1] + 5] == e.id
+        {
             return Ok(());
         }
     }
-    Err(anyhow!("the keyboard did not accept the setting (unchanged when read back)"))
+    Err(anyhow!(
+        "the keyboard did not accept the setting (unchanged when read back)"
+    ))
 }
 
 /// Active keymap profile (0 = normal, 1 = Fn lock) as last saved by the firmware.

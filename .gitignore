@@ -1,9 +1,11 @@
 # build output
 node_modules/
 build/
+dist/
 .svelte-kit/
 src-tauri/target/
 src-tauri/gen/
+backups/
 
 # never commit keyboard firmware, dumps or vendor files
 *.hex
@@ -12,7 +14,15 @@ firmware/
 dumps/
 vendor/
 
-# local
+# installers, binaries & personal diagnostic exports
+*.exe
+*.msi
+*.blend1
+*-diagnostics-*.json
+
+# local & IDE
 .env
+.env.*
 *.log
 .DS_Store
+.vscode/

@@ -13,7 +13,10 @@ pub struct SavedScene {
 }
 
 pub fn load(path: &Path) -> Vec<SavedScene> {
-    std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 /// Write through a temporary file so a crash never leaves a half-written list behind.
@@ -36,9 +39,15 @@ pub fn upsert(list: &mut Vec<SavedScene>, name: &str, scene: Scene) -> Result<()
     if name.chars().count() > 40 {
         return Err(anyhow!("scene name is longer than 40 characters"));
     }
-    match list.iter_mut().find(|s| s.name.to_lowercase() == name.to_lowercase()) {
+    match list
+        .iter_mut()
+        .find(|s| s.name.to_lowercase() == name.to_lowercase())
+    {
         Some(s) => s.scene = scene,
-        None => list.push(SavedScene { name: name.to_string(), scene }),
+        None => list.push(SavedScene {
+            name: name.to_string(),
+            scene,
+        }),
     }
     list.sort_by_key(|s| s.name.to_lowercase());
     Ok(())
@@ -54,7 +63,11 @@ mod tests {
     use crate::engine::effects::SwEffect;
 
     fn scene(kind: &str) -> Scene {
-        Scene::single(SwEffect { kind: kind.into(), speed: 1.0, brightness: 1.0, colours: vec![], direction: String::new(), scale: 1.0 })
+        Scene::single(SwEffect {
+            kind: kind.into(),
+            direction: String::new(),
+            ..Default::default()
+        })
     }
 
     #[test]
@@ -64,7 +77,10 @@ mod tests {
         upsert(&mut list, "  çalışma ", scene("aurora")).unwrap();
         upsert(&mut list, "oyun", scene("fire")).unwrap();
         assert_eq!(list.len(), 2);
-        assert_eq!(list.iter().find(|s| s.name == "Oyun").unwrap().scene, scene("fire"));
+        assert_eq!(
+            list.iter().find(|s| s.name == "Oyun").unwrap().scene,
+            scene("fire")
+        );
         assert!(upsert(&mut list, "   ", scene("wave")).is_err());
     }
 

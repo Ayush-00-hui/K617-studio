@@ -55,10 +55,18 @@ mod tests {
 
     #[test]
     fn round_trip_keeps_bright_colours() {
-        for c in [[61u8, 214, 255], [255, 61, 110], [255, 225, 77], [120, 120, 120]] {
+        for c in [
+            [61u8, 214, 255],
+            [255, 61, 110],
+            [255, 225, 77],
+            [120, 120, 120],
+        ] {
             let back = from_led(to_led_u8(c));
             for ch in 0..3 {
-                assert!((back[ch] as i32 - c[ch] as i32).abs() <= 3, "{c:?} -> {back:?}");
+                assert!(
+                    (back[ch] as i32 - c[ch] as i32).abs() <= 3,
+                    "{c:?} -> {back:?}"
+                );
             }
         }
     }

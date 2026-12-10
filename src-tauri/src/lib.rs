@@ -1,17 +1,20 @@
+mod automation;
 mod colour;
+mod creator_projects;
 mod engine;
 mod k617;
 mod layout;
+mod perkey_presets;
 mod resume;
 mod scenes;
 
 use engine::layers::Scene;
-use scenes::SavedScene;
 use engine::{Engine, Mode};
 use hidapi::HidApi;
 use k617::effects::{self, EffectInfo, HwEffect};
 use k617::hid::{self, K617};
 use parking_lot::Mutex;
+use scenes::SavedScene;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -54,7 +57,13 @@ impl Keep {
     }
 }
 
-const DEFAULT_HW: HwEffect = HwEffect { id: 0x03, colour: None, speed: 3, brightness: 4, reverse: false };
+const DEFAULT_HW: HwEffect = HwEffect {
+    id: 0x03,
+    colour: None,
+    speed: 3,
+    brightness: 4,
+    reverse: false,
+};
 
 #[derive(Serialize, Clone)]
 struct Status {
@@ -107,9 +116,23 @@ fn status(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>) -> Status {
             if current.id != effects::SELF_DEFINE {
                 d.last_hw = Some(current);
             }
-            Status { connected: true, lock: d.lock, effect: Some(current), stored, engine, error: None }
+            Status {
+                connected: true,
+                lock: d.lock,
+                effect: Some(current),
+                stored,
+                engine,
+                error: None,
+            }
         }
-        Err(e) => Status { connected: false, lock: None, effect: None, stored: Vec::new(), engine, error: Some(e) },
+        Err(e) => Status {
+            connected: false,
+            lock: None,
+            effect: None,
+            stored: Vec::new(),
+            engine,
+            error: Some(e),
+        },
     }
 }
 
@@ -146,8 +169,17 @@ fn apply_hw(state: &Shared, eng: &Engine, effect: HwEffect) -> Result<HwEffect, 
 
 /// The user picked a keyboard effect: the live scene is over and must not come back.
 #[tauri::command]
-async fn apply_effect(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, keep: State<'_, Arc<Keep>>, effect: HwEffect) -> Result<HwEffect, String> {
-    let (state, eng, keep) = (state.inner().clone(), eng.inner().clone(), keep.inner().clone());
+async fn apply_effect(
+    state: State<'_, Shared>,
+    eng: State<'_, Arc<Engine>>,
+    keep: State<'_, Arc<Keep>>,
+    effect: HwEffect,
+) -> Result<HwEffect, String> {
+    let (state, eng, keep) = (
+        state.inner().clone(),
+        eng.inner().clone(),
+        keep.inner().clone(),
+    );
     tauri::async_runtime::spawn_blocking(move || {
         state.lock().want_live = false; // before the mode changes, so the keeper cannot restart it
         let res = apply_hw(&state, &eng, effect);
@@ -173,7 +205,12 @@ fn set_visible(eng: State<'_, Arc<Engine>>, visible: bool) {
 /// Show `scene` on the stage only (nothing is sent to the keyboard). While live, the new scene
 /// goes straight to the keyboard.
 #[tauri::command]
-fn engine_preview(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, keep: State<'_, Arc<Keep>>, scene: Option<Scene>) {
+fn engine_preview(
+    state: State<'_, Shared>,
+    eng: State<'_, Arc<Engine>>,
+    keep: State<'_, Arc<Keep>>,
+    scene: Option<Scene>,
+) {
     let some = scene.is_some();
     let resumable = some && state.lock().want_live;
     {
@@ -192,8 +229,17 @@ fn engine_preview(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, keep: S
 
 /// Start streaming `scene` to the keyboard.
 #[tauri::command]
-async fn engine_start(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, keep: State<'_, Arc<Keep>>, scene: Scene) -> Result<(), String> {
-    let (state, eng, keep) = (state.inner().clone(), eng.inner().clone(), keep.inner().clone());
+async fn engine_start(
+    state: State<'_, Shared>,
+    eng: State<'_, Arc<Engine>>,
+    keep: State<'_, Arc<Keep>>,
+    scene: Scene,
+) -> Result<(), String> {
+    let (state, eng, keep) = (
+        state.inner().clone(),
+        eng.inner().clone(),
+        keep.inner().clone(),
+    );
     tauri::async_runtime::spawn_blocking(move || {
         if eng.shared.lock().mode != Mode::Live {
             // remember the firmware effect so stopping can hand the keyboard back to it
@@ -205,7 +251,7 @@ async fn engine_start(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, kee
         }
         let mut d = state.lock();
         if d.quitting {
-            return Err("Prizma is quitting".to_string()); // Quit decides under this lock too
+            return Err("K617 Studio is quitting".to_string()); // Quit decides under this lock too
         }
         d.want_live = true;
         let mut s = eng.shared.lock();
@@ -220,8 +266,16 @@ async fn engine_start(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, kee
 
 /// Stop streaming and give the keyboard back its own effect.
 #[tauri::command]
-async fn engine_stop(state: State<'_, Shared>, eng: State<'_, Arc<Engine>>, keep: State<'_, Arc<Keep>>) -> Result<HwEffect, String> {
-    let (state, eng, keep) = (state.inner().clone(), eng.inner().clone(), keep.inner().clone());
+async fn engine_stop(
+    state: State<'_, Shared>,
+    eng: State<'_, Arc<Engine>>,
+    keep: State<'_, Arc<Keep>>,
+) -> Result<HwEffect, String> {
+    let (state, eng, keep) = (
+        state.inner().clone(),
+        eng.inner().clone(),
+        keep.inner().clone(),
+    );
     tauri::async_runtime::spawn_blocking(move || {
         state.lock().want_live = false; // before the mode changes, so the keeper cannot restart it
         let res = stop_and_restore(&state, &eng);
@@ -247,7 +301,11 @@ fn save_live(state: &Shared, eng: &Engine, keep: &Keep) {
         let d = state.lock();
         (d.want_live, d.last_hw)
     };
-    let scene = if on { eng.shared.lock().scene.clone() } else { None };
+    let scene = if on {
+        eng.shared.lock().scene.clone()
+    } else {
+        None
+    };
     let _ = resume::store(path, &resume::LiveState { on, scene, restore });
 }
 
@@ -288,7 +346,8 @@ fn spawn_keeper(app: AppHandle, state: Shared, eng: Arc<Engine>, keep: Arc<Keep>
             }
             let want = state.lock().want_live;
             let live = eng.shared.lock().mode == Mode::Live;
-            if want && !live && keep.connected.load(Ordering::Relaxed) && Instant::now() >= next_try {
+            if want && !live && keep.connected.load(Ordering::Relaxed) && Instant::now() >= next_try
+            {
                 next_try = Instant::now() + Duration::from_secs(3);
                 if resume_live(&state, &eng) {
                     keep.touch();
@@ -302,7 +361,11 @@ fn spawn_keeper(app: AppHandle, state: Shared, eng: Arc<Engine>, keep: Arc<Keep>
 fn stop_and_restore(state: &Shared, eng: &Engine) -> Result<HwEffect, String> {
     {
         let mut s = eng.shared.lock();
-        s.mode = if s.scene.is_some() { Mode::Preview } else { Mode::Off };
+        s.mode = if s.scene.is_some() {
+            Mode::Preview
+        } else {
+            Mode::Off
+        };
     }
     thread::sleep(Duration::from_millis(80)); // let the engine finish its last frame
     let hw = state.lock().last_hw.unwrap_or(DEFAULT_HW);
@@ -317,14 +380,17 @@ struct Tray {
 
 fn tray_texts(lang: &str) -> (&'static str, &'static str) {
     if lang == "tr" {
-        ("Prizma'yı aç", "Çıkış")
+        ("K617 Studio'yu aç", "Çıkış")
     } else {
-        ("Open Prizma", "Quit")
+        ("Open K617 Studio", "Quit")
     }
 }
 
 fn settings_path(app: &AppHandle) -> Option<std::path::PathBuf> {
-    app.path().app_config_dir().ok().map(|d| d.join("settings.json"))
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join("settings.json"))
 }
 
 /// settings.json as an object (empty when missing or unreadable).
@@ -347,23 +413,13 @@ fn write_setting(app: &AppHandle, key: &str, value: serde_json::Value) {
     let _ = std::fs::write(p, serde_json::Value::Object(s).to_string());
 }
 
-/// Start with Windows unless the user turned it off: switched on once, the first time Prizma runs;
-/// after that only the Settings switch decides. Release builds only, so a dev build never
-/// registers its own path.
-fn default_autostart(app: &AppHandle) {
-    use tauri_plugin_autostart::ManagerExt;
-    if cfg!(debug_assertions) || read_settings(app).contains_key("autostartDefaulted") {
-        return;
-    }
-    if app.autolaunch().enable().is_ok() {
-        write_setting(app, "autostartDefaulted", true.into());
-    }
-}
-
 /// Language for the tray before the window has ever opened: the one the user chose, else
 /// Windows' display language.
 fn startup_lang(app: &AppHandle) -> String {
-    let chosen = read_settings(app).get("lang").and_then(|l| l.as_str()).map(str::to_string);
+    let chosen = read_settings(app)
+        .get("lang")
+        .and_then(|l| l.as_str())
+        .map(str::to_string);
     chosen.unwrap_or_else(|| {
         // primary language id 0x1F = Turkish
         let id = unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() };
@@ -381,7 +437,10 @@ fn set_language(app: AppHandle, tray: State<'_, Tray>, lang: String) {
 }
 
 fn scenes_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
-    app.path().app_config_dir().map(|d| d.join("scenes.json")).map_err(|e| e.to_string())
+    app.path()
+        .app_config_dir()
+        .map(|d| d.join("scenes.json"))
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -405,6 +464,140 @@ fn scene_delete(app: AppHandle, name: String) -> Result<Vec<SavedScene>, String>
     scenes::remove(&mut list, &name);
     scenes::store(&path, &list).map_err(|e| e.to_string())?;
     Ok(list)
+}
+
+fn perkey_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|d| d.join("perkey_presets.json"))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn perkey_store_load(app: AppHandle) -> Result<perkey_presets::PerKeyStore, String> {
+    Ok(perkey_presets::load(&perkey_path(&app)?))
+}
+
+#[tauri::command]
+fn perkey_preset_save(
+    app: AppHandle,
+    preset: perkey_presets::PerKeyPreset,
+) -> Result<perkey_presets::PerKeyStore, String> {
+    let path = perkey_path(&app)?;
+    let mut data = perkey_presets::load(&path);
+    perkey_presets::upsert_preset(&mut data, preset).map_err(|e| e.to_string())?;
+    perkey_presets::store(&path, &data).map_err(|e| e.to_string())?;
+    Ok(data)
+}
+
+#[tauri::command]
+fn perkey_preset_delete(
+    app: AppHandle,
+    name: String,
+) -> Result<perkey_presets::PerKeyStore, String> {
+    let path = perkey_path(&app)?;
+    let mut data = perkey_presets::load(&path);
+    perkey_presets::remove_preset(&mut data, &name);
+    perkey_presets::store(&path, &data).map_err(|e| e.to_string())?;
+    Ok(data)
+}
+
+#[tauri::command]
+fn perkey_zones_save(
+    app: AppHandle,
+    zones: Vec<perkey_presets::CustomZone>,
+) -> Result<perkey_presets::PerKeyStore, String> {
+    let path = perkey_path(&app)?;
+    let mut data = perkey_presets::load(&path);
+    data.zones = zones;
+    perkey_presets::store(&path, &data).map_err(|e| e.to_string())?;
+    Ok(data)
+}
+
+#[tauri::command]
+fn audio_devices() -> Vec<engine::audio::AudioDeviceInfo> {
+    engine::audio::list_output_devices()
+}
+
+#[tauri::command]
+fn get_audio_config(eng: State<'_, Arc<Engine>>) -> engine::audio::AudioConfig {
+    eng.audio_cfg.lock().clone()
+}
+
+#[tauri::command]
+fn set_audio_config(eng: State<'_, Arc<Engine>>, config: engine::audio::AudioConfig) {
+    eng.set_audio_config(config);
+}
+
+#[tauri::command]
+fn set_audio_monitor(eng: State<'_, Arc<Engine>>, on: bool) {
+    eng.audio_monitor.store(on, Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn engine_stats(eng: State<'_, Arc<Engine>>) -> engine::EngineStats {
+    *eng.stats.lock()
+}
+
+#[tauri::command]
+fn system_telemetry(eng: State<'_, Arc<Engine>>) -> automation::SystemTelemetry {
+    eng.system.lock().clone()
+}
+
+#[tauri::command]
+fn screen_monitors() -> Vec<engine::screen::MonitorInfo> {
+    engine::screen::list_monitors()
+}
+
+#[tauri::command]
+fn get_screen_config(eng: State<'_, Arc<Engine>>) -> engine::screen::ScreenConfig {
+    eng.screen_cfg.lock().clone()
+}
+
+#[tauri::command]
+fn set_screen_config(eng: State<'_, Arc<Engine>>, config: engine::screen::ScreenConfig) {
+    *eng.screen_cfg.lock() = config;
+}
+
+fn creator_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|d| d.join("creator_projects.json"))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn creator_projects_list(app: AppHandle) -> Result<Vec<creator_projects::CreatorProject>, String> {
+    Ok(creator_projects::load(&creator_path(&app)?))
+}
+
+#[tauri::command]
+fn creator_project_save(
+    app: AppHandle,
+    project: creator_projects::CreatorProject,
+) -> Result<Vec<creator_projects::CreatorProject>, String> {
+    let path = creator_path(&app)?;
+    let mut list = creator_projects::load(&path);
+    creator_projects::upsert(&mut list, project).map_err(|e| e.to_string())?;
+    creator_projects::store(&path, &list).map_err(|e| e.to_string())?;
+    Ok(list)
+}
+
+#[tauri::command]
+fn creator_project_delete(
+    app: AppHandle,
+    name: String,
+) -> Result<Vec<creator_projects::CreatorProject>, String> {
+    let path = creator_path(&app)?;
+    let mut list = creator_projects::load(&path);
+    creator_projects::remove(&mut list, &name);
+    creator_projects::store(&path, &list).map_err(|e| e.to_string())?;
+    Ok(list)
+}
+
+#[tauri::command]
+fn set_timeline_scrub(eng: State<'_, Arc<Engine>>, time: Option<f32>) {
+    *eng.timeline_scrub.lock() = time;
 }
 
 fn event_kind(raw: &[u8]) -> &'static str {
@@ -475,7 +668,16 @@ fn show_main(app: &AppHandle) {
     let w = match app.get_webview_window("main") {
         Some(w) => w,
         None => {
-            let Some(cfg) = app.config().app.windows.iter().find(|w| w.label == "main").cloned() else { return };
+            let Some(cfg) = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "main")
+                .cloned()
+            else {
+                return;
+            };
             match tauri::WebviewWindowBuilder::from_config(app, &cfg).and_then(|b| b.build()) {
                 Ok(w) => w,
                 Err(_) => return,
@@ -490,11 +692,19 @@ fn show_main(app: &AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let shared: Shared =
-        Arc::new(Mutex::new(Device { api: None, dev: None, lock: None, last_hw: None, want_live: false, quitting: false }));
-    let eng = Engine::new(layout::load(k617::LAYOUTS_JSON, "tr_iso").expect("layout"));
+    let shared: Shared = Arc::new(Mutex::new(Device {
+        api: None,
+        dev: None,
+        lock: None,
+        last_hw: None,
+        want_live: false,
+        quitting: false,
+    }));
+    let eng = Engine::new(layout::load(k617::LAYOUTS_JSON, "ansi").expect("layout"));
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            show_main(app)
+        }))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
@@ -515,14 +725,38 @@ pub fn run() {
             scenes_list,
             scene_save,
             scene_delete,
+            perkey_store_load,
+            perkey_preset_save,
+            perkey_preset_delete,
+            perkey_zones_save,
+            audio_devices,
+            get_audio_config,
+            set_audio_config,
+            set_audio_monitor,
+            engine_stats,
+            system_telemetry,
+            screen_monitors,
+            get_screen_config,
+            set_screen_config,
+            creator_projects_list,
+            creator_project_save,
+            creator_project_delete,
+            set_timeline_scrub,
             set_language,
             live_scene
         ])
         .setup(move |app| {
-            default_autostart(app.handle());
+            // Autostart is opt-in via Settings (disabled by default for security hardening).
             // what was live when Prizma last ran comes back once the keyboard answers
-            let path = app.path().app_config_dir().ok().map(|d| d.join("live.json"));
-            let keep = Arc::new(Keep { path, ..Default::default() });
+            let path = app
+                .path()
+                .app_config_dir()
+                .ok()
+                .map(|d| d.join("live.json"));
+            let keep = Arc::new(Keep {
+                path,
+                ..Default::default()
+            });
             if let Some(p) = &keep.path {
                 let saved = resume::load(p);
                 let mut d = shared.lock();
@@ -535,17 +769,33 @@ pub fn run() {
             app.manage(keep.clone());
             let (show_text, quit_text) = tray_texts(&startup_lang(app.handle()));
             let show = MenuItem::with_id(app, "show", show_text, true, None::<&str>)?;
+            let stop_restore = MenuItem::with_id(
+                app,
+                "stop_restore",
+                "Stop & Restore Lighting",
+                true,
+                None::<&str>,
+            )?;
             let quit = MenuItem::with_id(app, "quit", quit_text, true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &quit])?;
-            app.manage(Tray { show: show.clone(), quit: quit.clone() });
+            let menu = Menu::with_items(app, &[&show, &stop_restore, &quit])?;
+            app.manage(Tray {
+                show: show.clone(),
+                quit: quit.clone(),
+            });
             let (q_state, q_eng, q_keep) = (shared.clone(), eng.clone(), keep.clone());
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("Prizma")
+                .tooltip("K617 Studio")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, ev| match ev.id.as_ref() {
                     "show" => show_main(app),
+                    "stop_restore" => {
+                        q_state.lock().want_live = false;
+                        save_live(&q_state, &q_eng, &q_keep);
+                        let _ = stop_and_restore(&q_state, &q_eng);
+                        let _ = app.emit("engine-mode", Mode::Off);
+                    }
                     "quit" => {
                         // live.json keeps `on`: the scene comes back when Prizma starts again
                         // decided under the device lock, which engine_start and the keeper take
@@ -565,7 +815,12 @@ pub fn run() {
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, ev| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = ev
+                    {
                         show_main(tray.app_handle());
                     }
                 })
@@ -573,12 +828,22 @@ pub fn run() {
             if !std::env::args().any(|a| a == "--hidden") {
                 show_main(app.handle());
             }
-            let (h1, h2, h3) = (app.handle().clone(), app.handle().clone(), app.handle().clone());
+            let (h1, h2, h3, ha) = (
+                app.handle().clone(),
+                app.handle().clone(),
+                app.handle().clone(),
+                app.handle().clone(),
+            );
             let send_state = shared.clone();
             eng.spawn(
-                Box::new(move |frame| with_dev(&send_state, |dev| dev.send_perkey(frame)).map_err(anyhow::Error::msg)),
+                Box::new(move |frame| {
+                    with_dev(&send_state, |dev| dev.send_perkey(frame)).map_err(anyhow::Error::msg)
+                }),
                 Box::new(move |keys| {
                     let _ = h1.emit("engine-frame", keys);
+                }),
+                Box::new(move |levels| {
+                    let _ = ha.emit("audio-levels", levels);
                 }),
                 Box::new(move |msg| {
                     let _ = h2.emit("engine-error", msg);

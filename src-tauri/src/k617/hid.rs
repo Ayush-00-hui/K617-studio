@@ -99,7 +99,9 @@ impl K617 {
     pub fn open(api: &HidApi) -> Result<Self> {
         let p = find_paths(api);
         let open = |c: &Option<CString>, what: &str| -> Result<HidDevice> {
-            let path = c.as_ref().ok_or_else(|| anyhow!("K617 {what} collection not found"))?;
+            let path = c
+                .as_ref()
+                .ok_or_else(|| anyhow!("K617 {what} collection not found"))?;
             api.open_path(path).with_context(|| format!("open {what}"))
         };
         Ok(Self {
@@ -116,16 +118,21 @@ impl K617 {
             Some(0x08) => &self.perkey,
             other => return Err(anyhow!("unknown report id {other:?}")),
         };
-        dev.send_feature_report(frame).context("send_feature_report")?;
+        dev.send_feature_report(frame)
+            .context("send_feature_report")?;
         Ok(())
     }
 
     pub fn read_block(&self, b: Block) -> Result<Vec<u8>> {
-        self.cmd.send_feature_report(&b.selector()).context("select block")?;
+        self.cmd
+            .send_feature_report(&b.selector())
+            .context("select block")?;
         sleep(Duration::from_millis(80));
         let mut buf = vec![0u8; BLOCK_LEN];
         buf[0] = 0x06;
-        self.xfer.get_feature_report(&mut buf).context("read block")?;
+        self.xfer
+            .get_feature_report(&mut buf)
+            .context("read block")?;
         buf[..5].copy_from_slice(&b.header());
         Ok(buf)
     }
@@ -134,20 +141,26 @@ impl K617 {
     pub fn handshake(&self) -> Result<()> {
         let mut buf = vec![0u8; BLOCK_LEN];
         buf[0] = 0x06;
-        self.xfer.get_feature_report(&mut buf).context("handshake")?;
+        self.xfer
+            .get_feature_report(&mut buf)
+            .context("handshake")?;
         Ok(())
     }
 
     /// One volatile per-key frame. NOTE: the firmware switches to effect 21 (host mode) on the
     /// first frame and freezes on the last frame; leave it by applying a firmware effect.
     pub fn send_perkey(&self, frame: &[u8; PERKEY_LEN]) -> Result<()> {
-        self.perkey.send_feature_report(frame).context("per-key frame")?;
+        self.perkey
+            .send_feature_report(frame)
+            .context("per-key frame")?;
         Ok(())
     }
 }
 
 pub fn open_events(api: &HidApi) -> Result<HidDevice> {
     let p = find_paths(api);
-    let path = p.events.ok_or_else(|| anyhow!("K617 event collection not found"))?;
+    let path = p
+        .events
+        .ok_or_else(|| anyhow!("K617 event collection not found"))?;
     api.open_path(&path).context("open Col03")
 }
