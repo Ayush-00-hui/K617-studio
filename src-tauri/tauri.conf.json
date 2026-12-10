@@ -43,8 +43,8 @@
     ],
     "shortDescription": "Advanced RGB Control for the Redragon K617 Fizz",
     "longDescription": "K617 Studio (Advanced RGB Control) is an unofficial, independently developed open-source Windows RGB control studio for the Redragon K617 Fizz keyboard, not affiliated with Redragon. Built upon upstream Prizma by Mert Demirdöven (GPL-3.0-or-later).",
-    "publisher": "Guidin9",
-    "homepage": "https://github.com/Guidin9/prizma",
+    "publisher": "Ayush-00-hui",
+    "homepage": "https://github.com/Ayush-00-hui/K617-studio",
     "category": "Utility",
     "copyright": "GPL-3.0-or-later",
     "windows": {

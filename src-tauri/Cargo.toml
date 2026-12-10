@@ -4,7 +4,7 @@ version = "1.0.2"
 description = "K617 Studio — Advanced RGB Control for the Redragon K617 Fizz (unofficial, not affiliated with Redragon)"
 authors = ["Mert Demirdöven"]
 license = "GPL-3.0-or-later"
-repository = "https://github.com/Guidin9/prizma"
+repository = "https://github.com/Ayush-00-hui/K617-studio"
 edition = "2021"
 
 [[bin]]

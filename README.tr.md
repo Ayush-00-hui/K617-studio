@@ -1,158 +1,56 @@
-<p align="center">
-  <img src="docs/icon-256.png" width="112" alt="Prizma simgesi: altından gökkuşağı ışığı vuran bir klavye tuşu" />
-</p>
+# K617 Studio
 
-<h1 align="center">Prizma</h1>
+**Redragon K617 Fizz** mekanik klavye için açık kaynak Windows RGB kontrol stüdyosu (**Advanced RGB Control**).
 
-<p align="center">
-  <b>Redragon K617 Fizz klavye için açık kaynak RGB ışık programı (Windows)</b><br/>
-  Klavyenin 20 hazır efekti renk, hız ve parlaklık ayarıyla; üstüne canlı tuş tuş efektler:<br/>
-  müziğe tepki, ekran rengi, yazarken tepki ve katmanlı efekt editörü.
-</p>
+K617 Studio; Rust, Tauri v2, Svelte 5, TypeScript ve Three.js ile geliştirilmiştir. Klavye ile doğrudan USB HID (`258A:0049`) üzerinden geçici (volatile) Effect 21 kareleri ile konuşur; durdurulduğunda veya kapatıldığında klavyenin kendi aydınlatmasını geri yükler ve firmware'e asla yazmaz.
 
-<p align="center">
-  <a href="https://github.com/Guidin9/prizma/releases/latest"><img alt="İndir" src="https://img.shields.io/github/v/release/Guidin9/prizma?label=indir&sort=semver&color=8f7bff"></a>
-  <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-3dd6ff">
-  <a href="LICENSE"><img alt="Lisans: GPL-3.0" src="https://img.shields.io/badge/lisans-GPL--3.0-4dff91"></a>
-  <a href="README.md"><img alt="English" src="https://img.shields.io/badge/README-English-ff3d6e"></a>
-</p>
+> **Yasal Uyarı:** K617 Studio, uyumlu Redragon K617 Fizz klavyeler için bağımsız ve resmî olmayan bir RGB kontrol uygulamasıdır. Redragon ile hiçbir bağlantısı, onayı veya sponsorluğu yoktur.
 
-<p align="center">
-  <img src="docs/k617-demo.webp" width="560" alt="Prizma'nın canlı efektleriyle çalışan Redragon K617 Fizz: ateş, gökkuşağı dalgası, sonra aurora katmanının üstünde kırmızı WASD" /><br/>
-  <sub>Gerçek klavyede Prizma'nın canlı efektleri: ateş, gökkuşağı dalgası ve aurora üstünde kırmızı WASD katmanı.<br/>
-  Masa üstü web kamerasıyla çekildi; kamera LED'leri soluk gösteriyor. Gerçekte renkler çok daha canlı, hareket daha akıcı.</sub>
-</p>
+---
 
-![Prizma, Redragon K617 Fizz ışık ekranında Neon akış efekti](docs/screenshot-lighting.png)
+## Ekran Görüntüleri
 
-Prizma, Redragon K617'nin resmî yazılımına küçük ve açık kaynak bir alternatif. Klavyeyle doğrudan
-USB HID üzerinden konuşur, firmware'e dokunmaz; penceresi kapalıyken sistem tepsisinde yaklaşık
-6 MB RAM ile çalışır.
+| Genel Bakış (Mat Siyah) | Genel Bakış (Mat Beyaz) |
+| :---: | :---: |
+| ![Overview Black](docs/screenshots/overview-black.png) | ![Overview White](docs/screenshots/overview-white.png) |
+
+| Müzik Stüdyosu | Tuş Bazlı Editör |
+| :---: | :---: |
+| ![Music Studio](docs/screenshots/music-studio.png) | ![Per-Key Studio](docs/screenshots/perkey-studio.png) |
+
+---
 
 ## Özellikler
 
-**Klavyenin kendi efektleri** (klavyede saklanır, Prizma kapalıyken de çalışır)
+- **Etkileşimli 3B Klavye:** Blender ile üretilen K617 Fizz 60% GLB modeli, Three.js PBR mat ABS malzemeler, Siyah/Gri/Beyaz/Özel gövde temaları, kamera açıları ve 4 grafik modu (`Eco` 2B, `Balanced`, `Ultra`, `Cinematic`).
+- **Tuş Bazlı RGB Stüdyosu:** 61 tuş için bağımsız renk ve parlaklık, Fırça/Silgi/Damlalık/Gradyan araçları, özel bölgeler, Geri Al/Yinele, JSON içe/dışa aktarma ve **Sıralı Tuş Testi**.
+- **Müzik Senkronizasyonu (30 Efekt):** Windows WASAPI loopback ses yakalama, 1024/2048/4096 FFT, 7 frekans bandı, vuruş/BPM tahmini, 6 tür ön ayarı, Temel/Gelişmiş DSP sekmeleri ve 30 müzik tepkili efekt.
+- **Animasyon Kütüphanesi (50+ Efekt):** Arama, kategori filtreleri, favoriler ve son kullanılanlar ile prosedürel animasyonlar.
+- **Tuşa Basınca & Sistem Tepkili Efektler:** 17 tuşa basınca tepki efekti (yalnızca anlık tarama kodları işlenir, tuş kaydı tutulmaz) ve 5 sistem tepkili efekt (CPU, RAM, GPU, Pil, Caps Lock).
+- **Çok Katmanlı Editör & Zaman Çizelgesi:** `Normal`, `Add`, `Max`, `Multiply`, `Screen` karıştırma modları, tuş maskeleri ve anahtar kare (keyframe) zaman çizelgesi editörü.
+- **İsteğe Bağlı Ekran Senkronizasyonu:** Çoklu monitör seçimi, bölge seçimi, siyah çubuk algılama ve doygunluk kontrolü (görüntü kaydedilmez veya yüklenmez).
+- **Profiller & Tanılama:** 26 yerleşik profil, canlı FPS/HID gecikme ölçümleri, %25 R/G/B kanal testleri, yerel tanılama JSON dışa aktarımı ve sistem tepsisinden **Aydınlatmayı Durdur ve Geri Yükle**.
 
-- K617 Fizz'in 20 hazır efektinin hepsi: Sabit, Nefes, Gökkuşağı, Uçup giden, Yağmur damlaları,
-  Gökkuşağı çarkı, Parlayan halkalar, Yıldız pırıltısı, Kaybolan gölge, Retro yılan, Neon akış,
-  Tepki, Sinüs dalgası, Tarama, Yel değirmeni, Renkli şelale, Çiçek açma, Dönen fırtına, Çarpışma,
-  Mükemmel ve Kapalı. (Resmî yazılımdaki İngilizce adları: Fixed on, Respire, Rainbow, Flash away,
-  Raindrops, Rainbow wheel, Ripples shining, Stars twinkle, Shadow disappear, Retro snake, Neon
-  stream, Reaction, Sine wave, Retinue scanning, Rotating windmill, Colorful waterfall, Blossoming,
-  Rotating storm, Collision, Perfect.)
-- Tek renk ya da çok renk, 5 hız, 5 parlaklık kademesi, ters yön.
-- Her efekt kendi rengini, hızını ve parlaklığını hatırlar; klavye de böyle saklar.
-- Ayar klavyenin iki tuş profiline birden yazılır; profil değişince (ör. Fn kilidi katmanı) ışık
-  değişmez.
-- Ön izlemeler gerçek klavyenin kamera görüntülerine göre modellendi. Yalnızca tuşa basınca çalışan
-  efektler (Uçup giden, Parlayan halkalar, Tepki, Mükemmel) ayrıca işaretli, çünkü yazmazsan
-  karanlık kalırlar.
+---
 
-**Canlı efektler** (Prizma 60 fps çizer, klavyeye tuş tuş gönderir; efekte tıklayınca klavyede başlar)
+## İndirme ve Kurulum
 
-- Animasyonlar: düz renk, gökkuşağı dalgası (7 yön), sarmal, aurora, plazma, nefes gradyanı,
-  yıldız tozu, Matrix yağmuru, ateş.
-- Müzik: spektrum, bas vuruşu ve ses seviyesi; bilgisayarda ne çalıyorsa ona tepki verir
-  (WASAPI loopback, mikrofon kullanılmaz).
-- Ekran rengi: ekranın her bölgesinin rengi altındaki tuşlara geçer (Ambilight benzeri).
-- Yazarken tepki: dalga, iz ve ısı haritası.
-- Katmanlı editör: efektleri üst üste koy, her katmanı belli tuşlarla sınırla (WASD, rakamlar,
-  harfler, kenar tuşları, boşluk ya da klavyede tıklayarak seçtiğin tuşlar), karıştırma modu
-  (üstüne, parlat, aydınlat) ve opaklık seç, sonucu isimli sahne olarak kaydet.
+1. [GitHub Releases](https://github.com/Ayush-00-hui/K617-studio/releases) sayfasından taşınabilir **`K617.exe`** dosyasını veya **`K617-Setup.exe`** / **`K617-Setup.msi`** kurulumunu indirin.
+2. İmzalanmamış yerel/topluluk derlemesi olduğu için Windows SmartScreen uyarısı çıkabilir (*Ek bilgi → Yine de çalıştır*).
+3. K617 Studio'yu kullanırken resmî Redragon yazılımını kapatın.
 
-![Prizma katmanlı editör: ateş efektinin üstünde kırmızı WASD](docs/screenshot-layers.png)
-
-**Diğerleri**
-
-- K617'nin LED'lerine göre renk düzeltmesi: mavi LED'ler kırmızı ve yeşilden çok daha güçlü ve
-  klavye LED'leri gama eğrisi olmadan sürüyor; düz ekran renkleri soluk görünür (sıcak sarı beyaza
-  döner). Prizma ikisini de düzeltir; değerler gerçek klavyede gözle ayarlandı.
-- Türkçe Q (ISO) ve ABD (ANSI) dizilim; efektler her tuşun gerçek yerine göre hesaplanır.
-- Türkçe ve İngilizce arayüz (Windows diline uyar, Ayarlar'dan değiştirilebilir).
-- Tepsi simgesi; Windows ile başlar (Ayarlar'dan kapatılabilir). Son canlı efekt, sen durdurana
-  kadar bilgisayar yeniden açılınca ya da klavye yeniden takılınca kaldığı yerden sürer.
-- Kaynak dostu: pencereyi kapatınca arayüz tamamen kapanır. Release sürümünde ölçüldü: tepsideyken,
-  canlı efekt çalışırken bile ~6 MB RAM ve ~%0 CPU.
-
-## İndirme ve kurulum
-
-1. [Son sürümden](https://github.com/Guidin9/prizma/releases/latest)
-   **`Prizma_<sürüm>_x64-setup.exe`** (ya da `.msi`) dosyasını indir.
-2. Çalıştır. Kurulum dosyası imzalı olmadığı için Windows SmartScreen uyarı verebilir:
-   *Ek bilgi → Yine de çalıştır*.
-3. Prizma'yı kullanırken resmî Redragon yazılımını kapat; ikisi aynı USB arayüzünü kullanır.
-
-Windows 10 ya da 11 (64 bit) gerekir. WebView2 eksikse kurulum onu indirir (Windows 11'de hazır gelir).
+---
 
 ## Uyumluluk
 
-| Klavye | Durum |
-|---|---|
-| Redragon K617 Fizz, kablolu (USB `258A:0049`, SinoWealth SH68F90A), Türkçe Q (ISO) | Denendi |
-| Redragon K617 Fizz, ABD ANSI | Dizilim resmî yazılımın tuş haritasından alındı; donanımda henüz denenmedi |
-| Diğer Redragon modelleri | Desteklenmiyor |
+| Klavye | USB VID / PID | Düzen | Durum |
+| :--- | :--- | :--- | :--- |
+| **Redragon K617 Fizz** | `258A` / `0049` | 61 tuş US ANSI (`ansi`) | USB kimliği doğrulandı; güncel `K617.exe` donanım onayı bekleniyor |
+| Redragon K617 (TR ISO) | `258A` / `0049` | 62 tuş Türkçe Q (`tr_iso`) | Üst akış Prizma'dan devralınan düzen tanımı |
 
-## Sık sorulanlar
+---
 
-**Redragon K617'nin resmî yazılımı yerine kullanılabilecek bir program var mı?**
-Evet. Prizma, Windows'ta K617 Fizz için ücretsiz ve açık kaynak bir alternatif. Hazır efektleri
-ayarlar; resmî uygulamada olmayan müziğe tepki, ekran rengi ve katmanlı tuş tuş ışık gibi canlı
-efektler ekler.
+## Kaynak ve Lisans
 
-**K617 Fizz'in RGB ışığını resmî uygulama olmadan nasıl değiştiririm?**
-Prizma'yı kur, *Işık* bölümünde bir efekt seç, renk, hız ve parlaklığı ayarla, *Klavyeye uygula*'ya
-bas. Ayar klavyede saklanır; Prizma'yı kapatınca ya da klavyeyi başka bilgisayara takınca da kalır.
-
-**K617 Fizz'in ışığı müziğe tepki verebilir mi?**
-Evet, Prizma'nın canlı efektleriyle (*Canlı → Müzik*): spektrum, bas vuruşu ya da ses seviyesi.
-Canlı efektler Prizma çalışırken (tepside de) sürer; yeniden başlatınca ya da klavyeyi çıkarıp
-takınca kendiliğinden geri gelir.
-
-**K617'de sarı neden beyaz görünüyor?**
-Klavye LED'leri doğrusal sürüyor ve mavisi güçlü; sıcak renklerdeki az miktardaki mavi birkaç kat
-fazla parlak çıkıyor. Prizma renkleri göndermeden önce gama ve mavi dengesiyle düzeltir.
-
-**Bazı efektler karanlık kalıyor, klavye mi bozuk?**
-Hayır. Uçup giden, Parlayan halkalar, Tepki ve Mükemmel yalnızca tuşa basınca yanar.
-
-**Prizma klavyeme zarar verebilir mi?**
-Prizma firmware'e hiç yazmaz. Resmî yazılımın yazdığı ayar bloklarını yazar, önce okur ve yalnızca
-gereken baytları değiştirir. Canlı efektler klavyeye hiç kaydedilmez.
-
-## Gizlilik
-
-- İnternet bağlantısı yok, telemetri yok, hesap yok.
-- Tuşa tepki veren efektler hangi *tuş konumuna* basıldığını bilmek için pasif bir Windows klavye
-  kancası kullanır. Yazdığın hiçbir şey saklanmaz, kaydedilmez, bir yere gönderilmez; kanca yalnızca
-  böyle bir efekt açılınca başlar.
-- Müzik efektleri yalnızca bilgisayarın çaldığı sesin şiddetini okur (mikrofon yok). Ekran rengi,
-  ekranın bellekte 96×36'lık küçültülmüş bir görüntüsünü okur.
-
-## Kaynaktan derleme
-
-```
-npm install
-npm run tauri dev      # geliştirme
-npm run tauri build    # kurulum dosyaları: src-tauri/target/release/bundle
-```
-
-Gerekenler: Node.js, Rust (MSVC), Visual Studio Build Tools, WebView2.
-
-## Sırada
-
-- Oyuna / uygulamaya göre otomatik sahne
-- Tuşlarda sistem göstergeleri (CPU, GPU, RAM)
-- Tuş atama ve makro
-
-## Teşekkür
-
-- Protokol araştırması: [fizzctl](https://github.com/ayoubdya/fizzctl) (MIT) ve klavye
-  firmware'inin kendi analizimiz.
-- Araştırmada kullanılan flaş aracı: [sinowisp](https://github.com/karstx/sinowisp).
-
-Redragon ve K617 Fizz, sahiplerinin markalarıdır. Prizma bağımsız bir projedir; Redragon ile
-bağlantılı değildir ve onun tarafından onaylanmamıştır.
-
-## Lisans
-
-GPL-3.0-or-later. Ayrıntılar `LICENSE` dosyasında.
+Bu proje **GPL-3.0-or-later** ile lisanslanmıştır ([LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).  
+**Mert Demirdöven** tarafından geliştirilen üst akış **Prizma** (`https://github.com/Guidin9/prizma`) projesi temel alınmıştır; özgün telif hakkı ve lisans bildirimleri korunmuştur.
