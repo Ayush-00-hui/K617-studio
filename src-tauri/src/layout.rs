@@ -167,3 +167,73 @@ pub fn scancodes(ansi: &str) -> &'static [u16] {
         _ => &[],
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    fn ansi_width(id: &str) -> f32 {
+        match id {
+            "Backspace" => 2.0,
+            "Tab" | "\\" => 1.5,
+            "CapsLock" => 1.75,
+            "Enter" | "LShift" => 2.25,
+            "RShift" => 2.75,
+            "Space" => 6.25,
+            "LCtrl" | "LWin" | "LAlt" | "RAlt" | "Fn" | "App" | "RCtrl" => 1.25,
+            _ => 1.0,
+        }
+    }
+
+    #[test]
+    fn official_k617_ansi_layout_is_valid() {
+        let json = include_str!("../layouts/k617.json");
+        let lay = load(json, "ansi").expect("ansi layout must load");
+
+        assert_eq!(lay.keys.len(), 61, "K617 US-ANSI must have exactly 61 keys");
+
+        let mut ids = HashSet::new();
+        let mut leds = HashSet::new();
+        let mut row_counts = [0usize; 5];
+        let mut row_widths = [0.0f32; 5];
+
+        for k in &lay.keys {
+            assert!(!k.name.is_empty(), "key name must not be empty");
+            assert!(!k.ansi.is_empty(), "ansi id must not be empty");
+            assert!(ids.insert(k.ansi.clone()), "duplicate key id {}", k.ansi);
+            assert_eq!(k.leds.len(), 1, "key {} must map to 1 LED", k.ansi);
+            assert!(leds.insert(k.leds[0]), "duplicate LED index {}", k.leds[0]);
+            assert!(!k.rects.is_empty(), "key {} must have rects", k.ansi);
+
+            let row = ((k.cy * 5.0).floor() as usize).min(4);
+            row_counts[row] += 1;
+            row_widths[row] += ansi_width(&k.ansi);
+        }
+
+        assert_eq!(
+            row_counts,
+            [14, 14, 13, 12, 8],
+            "row counts must be 14,14,13,12,8"
+        );
+        for (r, w) in row_widths.iter().enumerate() {
+            assert!((w - 15.0).abs() < 0.001, "row {} width {} != 15.0u", r, w);
+        }
+
+        // Check no overlapping normalized keycap footprints
+        for i in 0..lay.keys.len() {
+            let a = lay.keys[i].rects[0];
+            for j in (i + 1)..lay.keys.len() {
+                let b = lay.keys[j].rects[0];
+                let overlap_x = (a[2].min(b[2]) - a[0].max(b[0])).max(0.0);
+                let overlap_y = (a[3].min(b[3]) - a[1].max(b[1])).max(0.0);
+                assert!(
+                    overlap_x * overlap_y <= 0.0001,
+                    "keys {} and {} overlap",
+                    lay.keys[i].ansi,
+                    lay.keys[j].ansi
+                );
+            }
+        }
+    }
+}

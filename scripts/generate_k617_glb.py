@@ -277,7 +277,7 @@ def make_chassis_frame(mat_top, mat_bottom, mat_pcb, mat_plate, mat_usb):
     )
 
 
-def make_sculpted_keycap(key_idx, ansi_id, u_w, row, x_pos, z_pos, mat_cap, mat_switch, mat_diffuser):
+def make_sculpted_keycap(key_idx, ansi_id, u_w, row, x_pos, z_pos, mat_cap, mat_switch, mat_diffuser, mat_stab):
     tag = f"{key_idx:02d}"
     base_w = u_w - KEY_GAP
     base_d = 1.0 - KEY_GAP
@@ -364,6 +364,31 @@ def make_sculpted_keycap(key_idx, ansi_id, u_w, row, x_pos, z_pos, mat_cap, mat_
     obj_d.location = (bl_x, bl_y, -0.012)
     obj_d.data.materials.append(mat_diffuser)
 
+    # 4. Plate-mounted Stabilizers for >= 2u keys (Backspace, Enter, LShift, RShift, Space)
+    if u_w >= 2.0:
+        stab_span = 2.0 if ansi_id == "Space" else (0.62 if u_w <= 2.25 else 0.72)
+        for side_idx, sx in enumerate((-stab_span, stab_span)):
+            make_bevelled_box(
+                f"Stab_{tag}_{side_idx}",
+                0.24,
+                0.38,
+                0.15,
+                (bl_x + sx, bl_y, 0.055),
+                bevel_width=0.015,
+                segments=2,
+                mat=mat_stab,
+            )
+        make_bevelled_box(
+            f"StabWire_{tag}",
+            stab_span * 2.0,
+            0.05,
+            0.04,
+            (bl_x, bl_y + 0.16, 0.01),
+            bevel_width=0.008,
+            segments=2,
+            mat=mat_stab,
+        )
+
     return obj, sw_obj, obj_d
 
 
@@ -378,6 +403,7 @@ def main():
     mat_cap = get_or_create_material("Mat_Keycap", (0.13, 0.14, 0.17), roughness=0.52)
     mat_switch = get_or_create_material("Mat_Switch", (0.2, 0.22, 0.28), roughness=0.22, transmission=0.25)
     mat_diffuser = get_or_create_material("Mat_Diffuser", (1.0, 1.0, 1.0), roughness=0.8, emission=(1.0, 1.0, 1.0), emission_strength=1.0)
+    mat_stab = get_or_create_material("Mat_Stabilizer", (0.16, 0.17, 0.20), roughness=0.42, metallic=0.1)
 
     make_chassis_frame(mat_top, mat_bottom, mat_pcb, mat_plate, mat_usb)
 
@@ -394,6 +420,7 @@ def main():
             mat_cap,
             mat_switch,
             mat_diffuser,
+            mat_stab,
         )
 
     os.makedirs(os.path.dirname(GLB_OUT), exist_ok=True)

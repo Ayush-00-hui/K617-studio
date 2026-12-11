@@ -27,6 +27,7 @@
     type CameraPreset,
     type RgbTransitionMode,
   } from '../motion/director';
+  import { K617_ANSI_BY_ID } from '../layout/k617Ansi';
   import KeyboardStage from './KeyboardStage.svelte';
 
   export type GraphicsMode = 'eco' | 'balanced' | 'ultra' | 'cinematic';
@@ -136,26 +137,10 @@
     }
   }
 
-  function displayLabel(k: KeyGeo): string {
-    const map: Record<string, string> = {
-      Backspace: 'BKSP',
-      '\\': '\\',
-      CapsLock: 'CAPS',
-      LShift: 'SHIFT',
-      RShift: 'SHIFT',
-      LCtrl: 'CTRL',
-      RCtrl: 'CTRL',
-      LWin: 'WIN',
-      LAlt: 'ALT',
-      RAlt: 'ALT',
-      Enter: 'ENTER',
-      Tab: 'TAB',
-      Esc: 'ESC',
-      App: 'MENU',
-      Fn: 'FN',
-      Space: '',
-    };
-    return map[k.id] ?? (k.name.length > 5 ? k.name.slice(0, 4) : k.name);
+  function legendFor(k: KeyGeo): { primary: string; shifted?: string } {
+    const canon = K617_ANSI_BY_ID[k.id];
+    if (canon) return { primary: canon.primary, shifted: canon.shifted };
+    return { primary: k.name.length > 5 ? k.name.slice(0, 4) : k.name };
   }
 
   function rowOfKey(k: KeyGeo, b: [number, number, number, number]): number {
@@ -349,6 +334,11 @@
       roughness: 0.54,
       metalness: 0.14,
     });
+    const stabMat = new THREE.MeshStandardMaterial({
+      color: '#22252b',
+      roughness: 0.48,
+      metalness: 0.1,
+    });
     const usbMat = new THREE.MeshStandardMaterial({
       color: '#8d94a3',
       roughness: 0.26,
@@ -387,6 +377,7 @@
     let pcbMesh: THREE.Mesh | null = null;
     let plateMesh: THREE.Mesh | null = null;
     let usbMesh: THREE.Mesh | null = null;
+    const stabMeshes: { mesh: THREE.Mesh; baseY: number }[] = [];
     let baseTopY = 0;
     let baseBotY = 0;
     let basePcbY = 0;
@@ -499,6 +490,10 @@
           obj.material = usbMat;
           usbMesh = obj;
           baseUsbY = obj.position.y;
+        } else if (obj.name.startsWith('Stab')) {
+          obj.material = stabMat;
+          obj.castShadow = false;
+          stabMeshes.push({ mesh: obj, baseY: obj.position.y });
         }
       });
 
@@ -557,12 +552,14 @@
 
         let legendMat: THREE.MeshBasicMaterial | null = null;
         let legendMesh: THREE.Mesh | null = null;
-        const lbl = displayLabel(k);
-        if (lbl) {
-          const lTex = makeLegendTexture(lbl);
+        const lg = legendFor(k);
+        if (lg.primary) {
+          const wide = size.x > 1.25;
+          const lTex = makeLegendTexture(lg.primary, lg.shifted, wide);
           legendTexes.push(lTex);
-          const lSize = Math.min(0.56, Math.min(size.x, size.z) * 0.62);
-          const lGeo = new THREE.PlaneGeometry(lSize, lSize);
+          const lH = Math.min(0.56, size.z * 0.62);
+          const lW = wide ? Math.min(size.x * 0.72, 1.05) : lH;
+          const lGeo = new THREE.PlaneGeometry(lW, lH);
           extraGeos.push(lGeo);
           legendMat = new THREE.MeshBasicMaterial({
             map: lTex,
@@ -848,6 +845,7 @@
       if (chassisBotMesh) chassisBotMesh.position.y = baseBotY + exBot;
       if (pcbMesh) pcbMesh.position.y = basePcbY + exPcb;
       if (plateMesh) plateMesh.position.y = basePlateY + exPlate;
+      for (const s of stabMeshes) s.mesh.position.y = s.baseY + exPlate;
       if (chassisTopMesh) chassisTopMesh.position.y = baseTopY + exTop;
       if (usbMesh) usbMesh.position.y = baseUsbY + exTop;
       brandPlane.position.y = 0.13 + exTop;
@@ -989,6 +987,7 @@
       chassisBotMat.dispose();
       pcbMat.dispose();
       plateMat.dispose();
+      stabMat.dispose();
       usbMat.dispose();
       shadowGeo.dispose();
       shadowMat.dispose();
@@ -1056,8 +1055,8 @@
         {/if}
         {#if onThemeChange}
           <span class="sep"></span>
-          {#each ['black', 'grey', 'white'] as th}
-            <button class:on={bodyTheme === th} onclick={() => onThemeChange(th as BodyTheme)}>{th[0].toUpperCase() + th.slice(1)}</button>
+          {#each [['black', 'Black'], ['grey', 'Grey'], ['white', 'White'], ['red_inner', 'Red Inner']] as [th, lbl]}
+            <button class:on={bodyTheme === th} onclick={() => onThemeChange(th as BodyTheme)}>{lbl}</button>
           {/each}
         {/if}
       </div>

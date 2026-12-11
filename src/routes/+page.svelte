@@ -50,6 +50,7 @@
   import Toast from '$lib/components/ui/Toast.svelte';
   import StartupOverlay from '$lib/components/StartupOverlay.svelte';
   import type { RgbTransitionMode, StartupMode } from '$lib/motion/director';
+  import { K617_ANSI_BY_ID } from '$lib/layout/k617Ansi';
   import { LayoutDashboard, Keyboard, Music, Grid3x3, Sliders, Monitor, Layers, Sparkles, Settings, Activity, PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
 
   const LABELS: Record<string, string> = {
@@ -878,35 +879,29 @@
   let hoveredMusicKind = $state<string | null>(null);
   let seqTestActive = $state(false);
   let seqTestIndex = $state(0);
-  let seqTimer: number | null = null;
+  let seqSavedColors: Record<string, [number, number, number, number]> | null = null;
 
-  function stopSeqTest() {
-    seqTestActive = false;
-    if (seqTimer !== null) {
-      clearInterval(seqTimer);
-      seqTimer = null;
-    }
+  function applySeqKey(idx: number) {
+    if (!geo || geo.keys.length === 0) return;
+    const safeIdx = ((idx % geo.keys.length) + geo.keys.length) % geo.keys.length;
+    seqTestIndex = safeIdx;
+    const k = geo.keys[safeIdx];
+    setPerkeyColors({ [k.id]: [220, 232, 255, 72] }, false);
   }
 
-  function toggleSeqTest() {
-    if (seqTestActive) {
-      stopSeqTest();
-      return;
+  function stopSeqTest(restore = true) {
+    seqTestActive = false;
+    if (restore && seqSavedColors) {
+      setPerkeyColors(seqSavedColors, false);
     }
+    seqSavedColors = null;
+  }
+
+  function startSeqTest() {
     if (!geo || geo.keys.length === 0) return;
+    seqSavedColors = structuredClone($state.snapshot(perkeyColors));
     seqTestActive = true;
-    seqTestIndex = 0;
-    const stepKey = (idx: number) => {
-      if (!geo) return;
-      const k = geo.keys[idx % geo.keys.length];
-      setPerkeyColors({ [k.id]: [220, 230, 255, 110] }, false);
-    };
-    stepKey(0);
-    seqTimer = window.setInterval(() => {
-      if (!geo || !seqTestActive) return;
-      seqTestIndex = (seqTestIndex + 1) % geo.keys.length;
-      stepKey(seqTestIndex);
-    }, 260);
+    applySeqKey(0);
   }
 
   const activeDockName = $derived.by(() => {
@@ -1474,7 +1469,7 @@
               lock={!!lock}
               pulse={0}
               colours={liveColours}
-              mask={perkeySelected.length ? perkeySelected : null}
+              mask={seqTestActive && geo && geo.keys[seqTestIndex] ? [geo.keys[seqTestIndex].id] : perkeySelected.length ? perkeySelected : null}
               onkeyaction={handlePerkeyAction}
               graphics={graphicsMode}
               {previewFps}
@@ -1494,9 +1489,19 @@
           <div class="ov-foot">
             <h2>Per-Key Studio · {geo ? `${geo.keys.length} keys (${layoutId.toUpperCase()})` : ''}</h2>
             <div class="quick-nav">
-              <button class="qbtn" class:active={seqTestActive} onclick={toggleSeqTest}>
-                {seqTestActive && geo ? `Stop Key Test (${seqTestIndex + 1}/${geo.keys.length}: ${geo.keys[seqTestIndex]?.id ?? ''})` : 'Sequential Key Test'}
-              </button>
+              {#if seqTestActive && geo}
+                {@const curKey = geo.keys[seqTestIndex]}
+                {@const ledIdx = curKey ? K617_ANSI_BY_ID[curKey.id]?.ledIndex : undefined}
+                <span class="mono" style="font-size:11.5px;color:var(--text-secondary);align-self:center;margin-right:4px;">
+                  {seqTestIndex + 1}/{geo.keys.length} · {curKey?.id ?? ''} (LED #{ledIdx ?? '—'})
+                </span>
+                <button class="qbtn" onclick={() => applySeqKey(seqTestIndex - 1)}>Prev</button>
+                <button class="qbtn" onclick={() => applySeqKey(seqTestIndex + 1)}>Next</button>
+                <button class="qbtn" onclick={() => { stopSeqTest(true); showToast('LED mapping confirmed', 'ok'); }}>Confirm</button>
+                <button class="qbtn" onclick={() => stopSeqTest(true)}>Cancel</button>
+              {:else}
+                <button class="qbtn" onclick={startSeqTest}>Sequential LED Test</button>
+              {/if}
             </div>
           </div>
         </section>

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type BodyTheme = 'black' | 'white' | 'grey' | 'custom';
+export type BodyTheme = 'black' | 'white' | 'grey' | 'red_inner' | 'custom';
 
 export interface ThemePalette {
   chassis: string;
@@ -14,6 +14,7 @@ export const BODY_THEMES: Record<Exclude<BodyTheme, 'custom'>, ThemePalette> = {
   black: { chassis: '#111215', bottomCase: '#0B0C0E', cap: '#141619', plate: '#17191D', switchBody: '#24272D' },
   grey: { chassis: '#2C3036', bottomCase: '#1F2227', cap: '#3B4048', plate: '#1E2126', switchBody: '#32363E' },
   white: { chassis: '#E4E7EB', bottomCase: '#CFD4DA', cap: '#F1F3F5', plate: '#D8DCE2', switchBody: '#E2E5EA' },
+  red_inner: { chassis: '#141518', bottomCase: '#0C0D0F', cap: '#A3A8B2', plate: '#C81E24', switchBody: '#2A2D34' },
 };
 
 export function resolveTheme(theme: BodyTheme, customHex = '#2a2238'): ThemePalette {
@@ -87,19 +88,45 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 
-/** High-DPI shine-through keycap legend texture. */
-export function makeLegendTexture(label: string): THREE.CanvasTexture {
+/** High-DPI shine-through keycap legend texture (primary + optional shifted symbol or icon). */
+export function makeLegendTexture(primary: string, shifted?: string, wide = false): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
+  c.width = wide ? 384 : 256;
   c.height = 256;
   const ctx = c.getContext('2d')!;
-  ctx.clearRect(0, 0, 256, 256);
+  ctx.clearRect(0, 0, c.width, c.height);
   ctx.fillStyle = '#ffffff';
-  const fontSize = label.length > 4 ? 42 : label.length > 2 ? 54 : 80;
-  ctx.font = `600 ${fontSize}px "Inter Variable", Inter, "Segoe UI", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, 128, 128);
+  const cx = c.width / 2;
+
+  if (primary === 'Win') {
+    const s = 26;
+    const g = 6;
+    ctx.fillRect(cx - s - g / 2, 128 - s - g / 2, s, s);
+    ctx.fillRect(cx + g / 2, 128 - s - g / 2, s, s);
+    ctx.fillRect(cx - s - g / 2, 128 + g / 2, s, s);
+    ctx.fillRect(cx + g / 2, 128 + g / 2, s, s);
+  } else if (primary === 'Menu') {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(cx - 28, 96, 56, 64);
+    ctx.fillRect(cx - 16, 114, 32, 6);
+    ctx.fillRect(cx - 16, 128, 32, 6);
+    ctx.fillRect(cx - 16, 142, 32, 6);
+  } else if (shifted) {
+    ctx.font = '600 62px "Inter Variable", Inter, "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(shifted, cx, 78);
+    ctx.font = '600 68px "Inter Variable", Inter, "Segoe UI", sans-serif';
+    ctx.fillText(primary, cx, 174);
+  } else {
+    const fontSize = primary.length > 4 ? 54 : primary.length > 2 ? 62 : 84;
+    ctx.font = `600 ${fontSize}px "Inter Variable", Inter, "Segoe UI", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(primary, cx, 128);
+  }
+
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 4;
   tex.colorSpace = THREE.SRGBColorSpace;
