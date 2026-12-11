@@ -148,7 +148,7 @@ def make_bevelled_box(name, size_x, size_y, size_z, location, bevel_width=0.04, 
     return obj
 
 
-def make_chassis_frame(mat_top, mat_bottom, mat_plate, mat_usb):
+def make_chassis_frame(mat_top, mat_bottom, mat_pcb, mat_plate, mat_usb):
     # Note: We build in Blender (X, Y=depth, Z=height) so that glTF export with export_yup=True
     # maps Blender (X, Y, Z) -> Three.js (X, Z, -Y).
     # Wait: let's keep coordinates super clean by building directly in Three.js-oriented coordinates
@@ -172,6 +172,18 @@ def make_chassis_frame(mat_top, mat_bottom, mat_plate, mat_usb):
         bevel_width=0.015,
         segments=2,
         mat=mat_plate,
+    )
+
+    # 1b. Internal PCB layer (FR-4 dark matte board between Switch_Plate and Chassis_Bottom)
+    make_bevelled_box(
+        "PCB",
+        inner_w + 0.02,
+        inner_d + 0.02,
+        0.05,
+        (0.0, 0.0, -0.135),
+        bevel_width=0.01,
+        segments=2,
+        mat=mat_pcb,
     )
 
     # 2. Chassis Bottom (slim tapered lower body)
@@ -360,13 +372,14 @@ def main():
 
     mat_top = get_or_create_material("Mat_Chassis_Top", (0.09, 0.095, 0.12), roughness=0.45)
     mat_bottom = get_or_create_material("Mat_Chassis_Bottom", (0.06, 0.065, 0.08), roughness=0.52)
+    mat_pcb = get_or_create_material("Mat_PCB", (0.04, 0.065, 0.055), roughness=0.62, metallic=0.08)
     mat_plate = get_or_create_material("Mat_Switch_Plate", (0.07, 0.075, 0.095), roughness=0.38, metallic=0.25)
     mat_usb = get_or_create_material("Mat_USB_Metal", (0.55, 0.58, 0.62), roughness=0.25, metallic=0.85)
     mat_cap = get_or_create_material("Mat_Keycap", (0.13, 0.14, 0.17), roughness=0.52)
     mat_switch = get_or_create_material("Mat_Switch", (0.2, 0.22, 0.28), roughness=0.22, transmission=0.25)
     mat_diffuser = get_or_create_material("Mat_Diffuser", (1.0, 1.0, 1.0), roughness=0.8, emission=(1.0, 1.0, 1.0), emission_strength=1.0)
 
-    make_chassis_frame(mat_top, mat_bottom, mat_plate, mat_usb)
+    make_chassis_frame(mat_top, mat_bottom, mat_pcb, mat_plate, mat_usb)
 
     keys = load_ansi_keys()
     print(f"Building {len(keys)} sculpted K617 ANSI keys in Blender...")

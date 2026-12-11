@@ -48,6 +48,8 @@
   import MusicStudio from '$lib/components/MusicStudio.svelte';
   import PerKeyEditor, { type Tool } from '$lib/components/PerKeyEditor.svelte';
   import Toast from '$lib/components/ui/Toast.svelte';
+  import StartupOverlay from '$lib/components/StartupOverlay.svelte';
+  import type { RgbTransitionMode, StartupMode } from '$lib/motion/director';
   import { LayoutDashboard, Keyboard, Music, Grid3x3, Sliders, Monitor, Layers, Sparkles, Settings, Activity, PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
 
   const LABELS: Record<string, string> = {
@@ -106,6 +108,20 @@
   let sidebarCollapsed = $state(load<boolean>('prizma.sidebarCollapsed', false));
   let previewFps = $state(load<number>('prizma.previewFps', 60));
   let reducedMotion = $state(load<boolean>('prizma.reducedMotion', false));
+  let startupMode: StartupMode = $state(load<StartupMode>('prizma.startupMode', 'cinematic'));
+  let interfaceMotion = $state(load<boolean>('prizma.interfaceMotion', true));
+  let parallax = $state(load<boolean>('prizma.parallax', true));
+  let reactiveRipple = $state(load<boolean>('prizma.reactiveRipple', true));
+  let rgbTransition: RgbTransitionMode = $state(load<RgbTransitionMode>('prizma.rgbTransition', 'crossfade'));
+  let rgbTransitionMs = $state(load<number>('prizma.rgbTransitionMs', 360));
+  let studioBg: 'theme' | 'obsidian' | 'slate' | 'porcelain' = $state(load<'theme' | 'obsidian' | 'slate' | 'porcelain'>('prizma.studioBg', 'theme'));
+  let startupActive = $state(
+    load<StartupMode>('prizma.startupMode', 'cinematic') !== 'off' &&
+      !load<boolean>('prizma.reducedMotion', false),
+  );
+  let explode = $state(0);
+  let showExplodeLabels = $state(true);
+  let showcaseMode = $state(false);
   let screenBri = $state(load<number>('prizma.screenBri', 0.6));
   let screenSpeed = $state(load<number>('prizma.screenSpeed', 1.0));
 
@@ -953,11 +969,34 @@
     localStorage.setItem('prizma.reducedMotion', JSON.stringify(reducedMotion));
     localStorage.setItem('prizma.screenBri', JSON.stringify(screenBri));
     localStorage.setItem('prizma.screenSpeed', JSON.stringify(screenSpeed));
+    localStorage.setItem('prizma.startupMode', JSON.stringify(startupMode));
+    localStorage.setItem('prizma.interfaceMotion', JSON.stringify(interfaceMotion));
+    localStorage.setItem('prizma.parallax', JSON.stringify(parallax));
+    localStorage.setItem('prizma.reactiveRipple', JSON.stringify(reactiveRipple));
+    localStorage.setItem('prizma.rgbTransition', JSON.stringify(rgbTransition));
+    localStorage.setItem('prizma.rgbTransitionMs', JSON.stringify(rgbTransitionMs));
+    localStorage.setItem('prizma.studioBg', JSON.stringify(studioBg));
     if (view === 'screen') api.enginePreview(screenScene());
   });
+
+  function replayStartup() {
+    goto('overview');
+    startupActive = true;
+  }
 </script>
 
-<div class="app">
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && showcaseMode) showcaseMode = false; }} />
+
+<div class="app" class:showcase={showcaseMode} class:no-motion={!interfaceMotion || reducedMotion}>
+  <StartupOverlay
+    active={startupActive}
+    mode={startupMode}
+    {reducedMotion}
+    {connected}
+    statusText={connected ? 'Redragon K617 Fizz Connected' : 'Offline Preview Mode · Ready'}
+    onSkip={() => (startupActive = false)}
+    onComplete={() => (startupActive = false)}
+  />
   <Titlebar
     {connected}
     {lock}
@@ -1021,7 +1060,37 @@
       <main class="main">
         <div class="stage">
           {#if geo}
-            <Keyboard3D keys={geo.keys} bounds={geo.bounds} fx={draft} lock={!!lock} {pulse} colours={liveColours} graphics={graphicsMode} {previewFps} {reducedMotion} {bodyTheme} {customBodyColor} {glowIntensity} {exposure} {autoRotate} {chassisUnderglow} {uiTheme} onThemeChange={(t) => (bodyTheme = t)} onAutoRotateChange={(v) => (autoRotate = v)} />
+            <Keyboard3D
+              keys={geo.keys}
+              bounds={geo.bounds}
+              fx={draft}
+              lock={!!lock}
+              {pulse}
+              colours={liveColours}
+              graphics={graphicsMode}
+              {previewFps}
+              {reducedMotion}
+              {bodyTheme}
+              {customBodyColor}
+              {glowIntensity}
+              {exposure}
+              {autoRotate}
+              {chassisUnderglow}
+              {uiTheme}
+              {parallax}
+              {reactiveRipple}
+              {rgbTransition}
+              {rgbTransitionMs}
+              {explode}
+              {showExplodeLabels}
+              {showcaseMode}
+              {studioBg}
+              startupSequence={startupActive}
+              onThemeChange={(t) => (bodyTheme = t)}
+              onAutoRotateChange={(v) => (autoRotate = v)}
+              onExplodeChange={(v) => (explode = v)}
+              onShowcaseExit={() => (showcaseMode = false)}
+            />
           {/if}
         </div>
         <section class="strip">
@@ -1029,7 +1098,13 @@
             <div>
               <h2>K617 Studio · Redragon K617 Fizz ({geo ? `${geo.keys.length} keys` : '61 keys'})</h2>
               <p class="hint" style="margin:0;">
-                {#if libRecent.length > 0}
+                {#if explode > 0.05}
+                  <label style="display:inline-flex;align-items:center;gap:8px;">
+                    <span>Explode {(explode * 100).toFixed(0)}%</span>
+                    <input type="range" min="0" max="1" step="0.02" bind:value={explode} style="width:120px;" />
+                    <button class="qbtn" onclick={() => (showExplodeLabels = !showExplodeLabels)}>{showExplodeLabels ? 'Hide Labels' : 'Labels'}</button>
+                  </label>
+                {:else if libRecent.length > 0}
                   Recent: {libRecent.slice(0, 3).map((k) => tx((SW.find((s) => s.kind === k) ?? SW[0]).name)).join(' · ')}
                 {:else}
                   Interactive 3D preview synchronized with the Rust RGB engine.
@@ -1037,11 +1112,11 @@
               </p>
             </div>
             <div class="quick-nav">
+              <button class="qbtn" onclick={() => (explode = explode > 0.05 ? 0 : 0.85)}>{explode > 0.05 ? 'Assemble' : 'Explode'}</button>
+              <button class="qbtn" onclick={() => (showcaseMode = true)}>Showcase</button>
               <button class="qbtn" onclick={() => goto('music')}>Music Sync</button>
               <button class="qbtn" onclick={() => goto('library')}>Animations</button>
               <button class="qbtn" onclick={() => goto('perkey')}>Per-Key Editor</button>
-              <button class="qbtn" onclick={() => goto('screen')}>Screen Sync</button>
-              <button class="qbtn" onclick={() => goto('live')}>Profiles</button>
             </div>
           </div>
         </section>
@@ -1611,6 +1686,37 @@
           </button>
         </section>
         <section>
+          <h3>Motion, Startup &amp; Transitions</h3>
+          <p class="hint">Configure startup sequence, pointer parallax, click ripples, and preview-only RGB transitions.</p>
+          <div class="choices">
+            <button class:on={startupMode === 'cinematic'} onclick={() => (startupMode = 'cinematic')}>Cinematic Startup</button>
+            <button class:on={startupMode === 'quick'} onclick={() => (startupMode = 'quick')}>Quick Startup</button>
+            <button class:on={startupMode === 'off'} onclick={() => (startupMode = 'off')}>Skip Startup</button>
+            <button onclick={replayStartup}>Replay Intro</button>
+          </div>
+          <div class="choices" style="margin-top:10px;">
+            <button class:on={interfaceMotion} onclick={() => (interfaceMotion = !interfaceMotion)}>Interface Motion</button>
+            <button class:on={parallax} onclick={() => (parallax = !parallax)}>Pointer Parallax</button>
+            <button class:on={reactiveRipple} onclick={() => (reactiveRipple = !reactiveRipple)}>Click Ripple</button>
+          </div>
+          <div class="choices" style="margin-top:10px;">
+            {#each [['crossfade', 'Crossfade'], ['wipe', 'Wipe'], ['center', 'Centre-Out'], ['ignition', 'Ignition'], ['dissolve', 'Dissolve'], ['sequential', 'Sequential']] as [m, lbl]}
+              <button class:on={rgbTransition === m} onclick={() => (rgbTransition = m as RgbTransitionMode)}>{lbl}</button>
+            {/each}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px;align-items:end;">
+            <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">
+              <span>Transition Duration <b>{rgbTransitionMs} ms</b></span>
+              <input type="range" min="120" max="600" step="20" bind:value={rgbTransitionMs} />
+            </label>
+            <div class="choices">
+              {#each [['theme', 'Match Theme'], ['obsidian', 'Obsidian'], ['slate', 'Slate'], ['porcelain', 'Porcelain']] as [bg, lbl]}
+                <button class:on={studioBg === bg} onclick={() => (studioBg = bg as 'theme' | 'obsidian' | 'slate' | 'porcelain')}>{lbl}</button>
+              {/each}
+            </div>
+          </div>
+        </section>
+        <section>
           <h3>Graphics & Performance</h3>
           <p class="hint">Eco uses lightweight 2D rendering. Balanced and Ultra use interactive Three.js 3D rendering.</p>
           <div class="choices">
@@ -1670,6 +1776,12 @@
 
 <style>
   .app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; overflow: hidden; }
+  .app.no-motion * { transition-duration: 0ms !important; }
+  .app.showcase .body { grid-template-columns: minmax(0, 1fr) !important; }
+  .app.showcase .rail,
+  .app.showcase .strip,
+  .app.showcase :global(aside),
+  .app.showcase :global(.dock) { display: none !important; }
   .body { display: grid; grid-template-columns: 78px minmax(0, 1fr) 340px; min-height: 0; overflow: hidden; transition: grid-template-columns var(--ease); }
   .body.collapsed { grid-template-columns: 52px minmax(0, 1fr) 340px; }
   .body.no-inspector { grid-template-columns: 78px minmax(0, 1fr); }

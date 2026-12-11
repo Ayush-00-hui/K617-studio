@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import gsap from 'gsap';
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
   import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -19,10 +20,17 @@
     resolveTheme,
     type BodyTheme,
   } from '../three/materials';
+  import {
+    CameraDirector,
+    RgbTransitionEngine,
+    computeCameraGoal,
+    type CameraPreset,
+    type RgbTransitionMode,
+  } from '../motion/director';
   import KeyboardStage from './KeyboardStage.svelte';
 
   export type GraphicsMode = 'eco' | 'balanced' | 'ultra' | 'cinematic';
-  export type CameraPreset = 'iso' | 'top' | 'front' | 'cinematic' | 'closeup';
+  export type { CameraPreset };
 
   interface Props {
     keys: KeyGeo[];
@@ -44,8 +52,20 @@
     autoRotate?: boolean;
     chassisUnderglow?: boolean;
     uiTheme?: 'graphite' | 'midnight' | 'porcelain';
+    parallax?: boolean;
+    reactiveRipple?: boolean;
+    rgbTransition?: RgbTransitionMode;
+    rgbTransitionMs?: number;
+    explode?: number;
+    showExplodeLabels?: boolean;
+    showcaseMode?: boolean;
+    studioBg?: 'theme' | 'obsidian' | 'slate' | 'porcelain';
+    startupSequence?: boolean;
     onThemeChange?: (t: BodyTheme) => void;
     onAutoRotateChange?: (v: boolean) => void;
+    onShowcaseExit?: () => void;
+    onExplodeChange?: (v: number) => void;
+    onFpsReport?: (fps: number) => void;
   }
 
   let {
@@ -68,8 +88,20 @@
     autoRotate = false,
     chassisUnderglow = false,
     uiTheme = 'graphite',
+    parallax = true,
+    reactiveRipple = true,
+    rgbTransition = 'crossfade',
+    rgbTransitionMs = 360,
+    explode = 0,
+    showExplodeLabels = false,
+    showcaseMode = false,
+    studioBg = 'theme',
+    startupSequence = false,
     onThemeChange,
     onAutoRotateChange,
+    onShowcaseExit,
+    onExplodeChange,
+    onFpsReport,
   }: Props = $props();
 
   const ROW_TILTS = [0.115, 0.05, 0.0, -0.05, -0.075];
@@ -80,11 +112,19 @@
   let cameraMode = $state<CameraPreset>('iso');
   let webglFailed = $state(false);
   let hoveredKeyId = $state<string | null>(null);
+  let hoveredKeyLabel = $state<string>('');
   let fitFn: ((preset: CameraPreset, instant: boolean) => void) | null = null;
+  let captureFn: (() => void) | null = null;
+  let assemblyTriggerFn: (() => void) | null = null;
 
   function setCameraPreset(preset: CameraPreset) {
     cameraMode = preset;
-    fitFn?.(preset, false);
+    if (preset === 'exploded' && explode < 0.15) {
+      onExplodeChange?.(0.85);
+    } else if (preset !== 'exploded' && explode > 0.05) {
+      onExplodeChange?.(0);
+    }
+    fitFn?.(preset, reducedMotion);
   }
 
   function toggleFullscreen() {
@@ -124,6 +164,12 @@
     return Math.max(0, Math.min(4, Math.floor(ny * 4.99)));
   }
 
+  $effect(() => {
+    if (startupSequence && !reducedMotion) {
+      assemblyTriggerFn?.();
+    }
+  });
+
   onMount(() => {
     if (graphics === 'eco' || !container) return;
 
@@ -132,6 +178,7 @@
       renderer = new THREE.WebGLRenderer({
         antialias: true,
         powerPreference: 'high-performance',
+        preserveDrawingBuffer: true,
         alpha: false,
       });
     } catch {
@@ -155,7 +202,11 @@
       e.preventDefault();
       webglFailed = true;
     };
+    const onContextRestored = () => {
+      webglFailed = false;
+    };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#101112');
@@ -169,11 +220,21 @@
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.minDistance = 4.5;
-    controls.maxDistance = 36;
+    controls.minDistance = 4.2;
+    controls.maxDistance = 38;
     controls.minPolarAngle = 0.06;
     controls.maxPolarAngle = Math.PI * 0.48;
-    controls.autoRotateSpeed = 0.75;
+    controls.autoRotateSpeed = 0.65;
+
+    const camDirector = new CameraDirector();
+    let userOrbiting = false;
+    controls.addEventListener('start', () => {
+      userOrbiting = true;
+      camDirector.cancel();
+    });
+    controls.addEventListener('end', () => {
+      userOrbiting = false;
+    });
 
     // 3-point product studio lighting (neutral, balanced, non-glossy)
     const hemi = new THREE.HemisphereLight('#f3f4f6', '#0c0d0e', 0.36);
@@ -261,7 +322,7 @@
     brandPlane.position.set(6.55, 0.13, 2.66);
     rootGroup.add(brandPlane);
 
-    // Shared materials for chassis/plate
+    // Shared materials for chassis/PCB/plate
     const initTheme = resolveTheme(bodyTheme, customBodyColor);
     const chassisTopMat = new THREE.MeshPhysicalMaterial({
       color: initTheme.chassis,
@@ -278,6 +339,11 @@
       bumpMap: pbtGrain,
       bumpScale: 0.01,
     });
+    const pcbMat = new THREE.MeshStandardMaterial({
+      color: '#111a16',
+      roughness: 0.58,
+      metalness: 0.12,
+    });
     const plateMat = new THREE.MeshStandardMaterial({
       color: initTheme.plate,
       roughness: 0.54,
@@ -293,11 +359,21 @@
       id: string;
       index: number;
       keyMesh: THREE.Mesh;
+      swMesh: THREE.Mesh;
+      diffMesh: THREE.Mesh;
+      legendMesh: THREE.Mesh | null;
       capMat: THREE.MeshPhysicalMaterial;
       swMat: THREE.MeshPhysicalMaterial;
       glowMat: THREE.MeshBasicMaterial;
       legendMat: THREE.MeshBasicMaterial | null;
       ring: THREE.LineLoop;
+      baseKeyY: number;
+      baseSwY: number;
+      baseDiffY: number;
+      baseLegendY: number;
+      baseRingY: number;
+      pressOffset: number;
+      assemblyYOffset: number;
     }
 
     const keyNodes: KeyNode[] = [];
@@ -306,7 +382,88 @@
     const extraGeos: THREE.BufferGeometry[] = [];
     const extraMats: THREE.Material[] = [];
     let glbScene: THREE.Group | null = null;
+    let chassisTopMesh: THREE.Mesh | null = null;
+    let chassisBotMesh: THREE.Mesh | null = null;
+    let pcbMesh: THREE.Mesh | null = null;
+    let plateMesh: THREE.Mesh | null = null;
+    let usbMesh: THREE.Mesh | null = null;
+    let baseTopY = 0;
+    let baseBotY = 0;
+    let basePcbY = 0;
+    let basePlateY = 0;
+    let baseUsbY = 0;
     let disposed = false;
+
+    // Preview-only interactive ripples (does not touch physical HID)
+    interface PreviewRipple {
+      cx: number;
+      cy: number;
+      startedAt: number;
+    }
+    const ripples: PreviewRipple[] = [];
+
+    // Startup assembly state (Stage B-D)
+    const assembly = {
+      active: false,
+      botOffset: 0,
+      pcbOffset: 0,
+      plateOffset: 0,
+      swOffset: 0,
+      topOffset: 0,
+      keyOffset: 0,
+      ignitionSweep: 1, // 0 -> 1 directional RGB ignition
+    };
+    let assemblyTl: gsap.core.Timeline | null = null;
+
+    function runStartupAssembly() {
+      if (reducedMotion || !glbScene) return;
+      assemblyTl?.kill();
+      assembly.active = true;
+      assembly.botOffset = -0.6;
+      assembly.pcbOffset = 0.85;
+      assembly.plateOffset = 1.15;
+      assembly.swOffset = 1.45;
+      assembly.topOffset = 1.75;
+      assembly.keyOffset = 2.25;
+      assembly.ignitionSweep = 0;
+
+      // Stage B: Soft moving rim light + low-angle emergence -> Stage C: Precision assembly -> Stage D: Ignition sweep
+      const startGoal = computeCameraGoal('low', camera.aspect, camera.fov);
+      const endGoal = computeCameraGoal(cameraMode, camera.aspect, camera.fov);
+      camera.position.copy(startGoal.pos);
+      controls.target.copy(startGoal.target);
+
+      camDirector.animateTo(camera, controls.target, endGoal, 2.2);
+
+      assemblyTl = gsap.timeline({
+        onComplete: () => {
+          assembly.active = false;
+          assembly.botOffset = 0;
+          assembly.pcbOffset = 0;
+          assembly.plateOffset = 0;
+          assembly.swOffset = 0;
+          assembly.topOffset = 0;
+          assembly.keyOffset = 0;
+          assembly.ignitionSweep = 1;
+        },
+      });
+
+      assemblyTl
+        .fromTo(
+          rimLight.position,
+          { x: -16, y: 3.5, z: -12 },
+          { x: -10, y: 6.5, z: -8.5, duration: 1.4, ease: 'power2.out' },
+          0,
+        )
+        .to(assembly, { botOffset: 0, duration: 0.65, ease: 'power3.out' }, 0.35)
+        .to(assembly, { pcbOffset: 0, duration: 0.6, ease: 'power3.out' }, 0.5)
+        .to(assembly, { plateOffset: 0, duration: 0.6, ease: 'power3.out' }, 0.62)
+        .to(assembly, { swOffset: 0, duration: 0.65, ease: 'power3.out' }, 0.74)
+        .to(assembly, { topOffset: 0, duration: 0.65, ease: 'power3.out' }, 0.88)
+        .to(assembly, { keyOffset: 0, duration: 0.75, ease: 'power3.out' }, 1.02)
+        .to(assembly, { ignitionSweep: 1, duration: 0.85, ease: 'power2.inOut' }, 1.65);
+    }
+    assemblyTriggerFn = runStartupAssembly;
 
     const loader = new GLTFLoader();
     loader.load('/models/k617.glb', (gltf) => {
@@ -322,18 +479,28 @@
 
         if (obj.name === 'Chassis_Top') {
           obj.material = chassisTopMat;
+          chassisTopMesh = obj;
+          baseTopY = obj.position.y;
         } else if (obj.name === 'Chassis_Bottom') {
           obj.material = chassisBotMat;
+          chassisBotMesh = obj;
+          baseBotY = obj.position.y;
+        } else if (obj.name === 'PCB') {
+          obj.material = pcbMat;
+          obj.castShadow = false;
+          pcbMesh = obj;
+          basePcbY = obj.position.y;
         } else if (obj.name === 'Switch_Plate') {
           obj.material = plateMat;
           obj.castShadow = false;
+          plateMesh = obj;
+          basePlateY = obj.position.y;
         } else if (obj.name === 'USB_Port') {
           obj.material = usbMat;
+          usbMesh = obj;
+          baseUsbY = obj.position.y;
         }
       });
-
-      const keyIndexByAnsi = new Map<string, number>();
-      keys.forEach((k, i) => keyIndexByAnsi.set(k.id, i));
 
       for (const [idx, k] of keys.entries()) {
         const tag = String(idx).padStart(2, '0');
@@ -354,6 +521,7 @@
         });
         keyMesh.material = capMat;
         keyMesh.userData.keyId = k.id;
+        keyMesh.userData.keyIndex = idx;
         pickMeshes.push(keyMesh);
 
         const swMat = new THREE.MeshPhysicalMaterial({
@@ -379,7 +547,6 @@
         diffMesh.castShadow = false;
         diffMesh.receiveShadow = false;
 
-        // Place crisp shine-through legend directly on the sculpted top face
         const box = new THREE.Box3().setFromObject(keyMesh);
         const center = new THREE.Vector3();
         const size = new THREE.Vector3();
@@ -389,6 +556,7 @@
         const tilt = ROW_TILTS[r];
 
         let legendMat: THREE.MeshBasicMaterial | null = null;
+        let legendMesh: THREE.Mesh | null = null;
         const lbl = displayLabel(k);
         if (lbl) {
           const lTex = makeLegendTexture(lbl);
@@ -405,13 +573,12 @@
             polygonOffsetFactor: -2,
           });
           extraMats.push(legendMat);
-          const legendMesh = new THREE.Mesh(lGeo, legendMat);
+          legendMesh = new THREE.Mesh(lGeo, legendMat);
           legendMesh.position.set(center.x, box.max.y - 0.012, center.z - 0.015);
           legendMesh.rotation.x = -Math.PI / 2 - tilt * 0.45;
           rootGroup.add(legendMesh);
         }
 
-        // Hover / selection outline around keycap base
         const rw = size.x * 0.50;
         const rd = size.z * 0.50;
         const pts = [
@@ -429,57 +596,60 @@
         ring.visible = false;
         rootGroup.add(ring);
 
-        keyNodes.push({ id: k.id, index: idx, keyMesh, capMat, swMat, glowMat, legendMat, ring });
+        keyNodes.push({
+          id: k.id,
+          index: idx,
+          keyMesh,
+          swMesh,
+          diffMesh,
+          legendMesh,
+          capMat,
+          swMat,
+          glowMat,
+          legendMat,
+          ring,
+          baseKeyY: keyMesh.position.y,
+          baseSwY: swMesh.position.y,
+          baseDiffY: diffMesh.position.y,
+          baseLegendY: legendMesh ? legendMesh.position.y : 0,
+          baseRingY: ring.position.y,
+          pressOffset: 0,
+          assemblyYOffset: 0,
+        });
       }
 
       rootGroup.add(glbScene);
       fitCamera(cameraMode, true);
+      if (startupSequence && !reducedMotion) {
+        runStartupAssembly();
+      }
     });
 
-    // Camera framing from actual keyboard bounding box
-    const kbSpanW = 15.6;
-    const kbSpanD = 5.6;
-    let camGoal: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
-
-    function computePreset(preset: CameraPreset) {
-      const aspect = Math.max(0.4, camera.aspect);
-      const fovRad = THREE.MathUtils.degToRad(camera.fov);
-      const fitW = (kbSpanW * 0.56) / (Math.tan(fovRad / 2) * aspect);
-      const fitD = (kbSpanD * 0.72) / Math.tan(fovRad / 2);
-      const dist = Math.max(fitW, fitD, 11.5);
-
-      const target = new THREE.Vector3(0, 0.15, 0.05);
-      let dir = new THREE.Vector3(0.18, 0.76, 0.92).normalize();
-      let mult = 1.04;
-      if (preset === 'top') {
-        dir = new THREE.Vector3(0, 1.0, 0.04).normalize();
-        mult = 0.96;
-      } else if (preset === 'front') {
-        dir = new THREE.Vector3(0, 0.36, 0.96).normalize();
-        mult = 0.98;
-      } else if (preset === 'cinematic') {
-        dir = new THREE.Vector3(-0.36, 0.52, 0.84).normalize();
-        mult = 1.0;
-      } else if (preset === 'closeup') {
-        target.set(-2.4, 0.25, 0.25);
-        dir = new THREE.Vector3(-0.22, 0.56, 0.85).normalize();
-        mult = 0.54;
-      }
-      return { pos: target.clone().addScaledVector(dir, dist * mult), target };
-    }
-
     function fitCamera(preset: CameraPreset, instant: boolean) {
-      const goal = computePreset(preset);
-      if (instant) {
+      const goal = computeCameraGoal(preset, camera.aspect, camera.fov);
+      if (instant || reducedMotion) {
+        camDirector.cancel();
         camera.position.copy(goal.pos);
         controls.target.copy(goal.target);
         controls.update();
-        camGoal = null;
       } else {
-        camGoal = goal;
+        camDirector.animateTo(camera, controls.target, goal, 0.55);
       }
     }
     fitFn = fitCamera;
+
+    captureFn = () => {
+      try {
+        composer.render();
+        const url = renderer.domElement.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `k617-studio-${Date.now()}.png`;
+        a.click();
+      } catch {
+        // Ignore capture failure
+      }
+    };
 
     const resize = () => {
       if (!container) return;
@@ -496,68 +666,148 @@
     ro.observe(container);
     resize();
 
-    // Raycasting for Per-Key selection & painting
+    // Raycasting, virtual keypress travel, reactive ripple, and magnetic parallax
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let draggingPaint = false;
+    let pointerInside = false;
+    let parallaxTargetX = 0;
+    let parallaxTargetY = 0;
 
-    function hitKey(ev: PointerEvent): string | null {
+    function triggerKeyPress(idx: number) {
+      const node = keyNodes[idx];
+      if (!node || reducedMotion) return;
+      gsap.killTweensOf(node, 'pressOffset');
+      gsap.timeline()
+        .to(node, { pressOffset: -0.095, duration: 0.065, ease: 'power2.out' })
+        .to(node, { pressOffset: 0, duration: 0.17, ease: 'back.out(1.6)' });
+
+      if (reactiveRipple && keys[idx]) {
+        ripples.push({ cx: keys[idx].cx, cy: keys[idx].cy, startedAt: performance.now() });
+        if (ripples.length > 6) ripples.shift();
+      }
+    }
+
+    function hitKey(ev: PointerEvent): { id: string; index: number } | null {
       const rect = renderer.domElement.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;
       pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(pickMeshes, false);
-      return hits.length > 0 ? (hits[0].object.userData.keyId as string) ?? null : null;
+      if (hits.length === 0) return null;
+      const ud = hits[0].object.userData;
+      return typeof ud.keyId === 'string' && typeof ud.keyIndex === 'number'
+        ? { id: ud.keyId, index: ud.keyIndex }
+        : null;
     }
 
     const onDown = (ev: PointerEvent) => {
-      if ((!onpaint && !onkeyaction) || ev.button !== 0) return;
-      const id = hitKey(ev);
-      if (!id) return;
+      if (ev.button !== 0) return;
+      const hit = hitKey(ev);
+      if (!hit) return;
+      triggerKeyPress(hit.index);
+      if (!onpaint && !onkeyaction) return;
       draggingPaint = true;
       controls.enabled = false;
-      onpaint?.(id, ev.shiftKey || ev.ctrlKey);
-      onkeyaction?.(id, 'down', ev);
+      onpaint?.(hit.id, ev.shiftKey || ev.ctrlKey);
+      onkeyaction?.(hit.id, 'down', ev);
     };
     const onMove = (ev: PointerEvent) => {
-      const id = hitKey(ev);
-      hoveredKeyId = id;
-      renderer.domElement.style.cursor = id && (onpaint || onkeyaction) ? 'crosshair' : 'grab';
-      if (draggingPaint && id) {
-        onpaint?.(id, true);
-        onkeyaction?.(id, 'move', ev);
+      pointerInside = true;
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = ((ev.clientY - rect.top) / rect.height) * 2 - 1;
+        // Restrained 2.8 deg max magnetic pointer tilt
+        parallaxTargetY = nx * THREE.MathUtils.degToRad(2.8);
+        parallaxTargetX = ny * THREE.MathUtils.degToRad(2.0);
       }
+      const hit = hitKey(ev);
+      hoveredKeyId = hit?.id ?? null;
+      hoveredKeyLabel = hit ? (keys[hit.index]?.name ?? hit.id) : '';
+      renderer.domElement.style.cursor = hit && (onpaint || onkeyaction) ? 'crosshair' : hit ? 'pointer' : 'grab';
+      if (draggingPaint && hit) {
+        onpaint?.(hit.id, true);
+        onkeyaction?.(hit.id, 'move', ev);
+      }
+    };
+    const onLeave = () => {
+      pointerInside = false;
+      hoveredKeyId = null;
+      hoveredKeyLabel = '';
+      parallaxTargetX = 0;
+      parallaxTargetY = 0;
     };
     const onUp = (ev: PointerEvent) => {
       if (draggingPaint) {
         draggingPaint = false;
         controls.enabled = true;
-        const id = hitKey(ev);
-        if (id) onkeyaction?.(id, 'up', ev);
+        const hit = hitKey(ev);
+        if (hit) onkeyaction?.(hit.id, 'up', ev);
       }
     };
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('pointermove', onMove);
+    renderer.domElement.addEventListener('pointerleave', onLeave);
     window.addEventListener('pointerup', onUp);
+
+    // Preview-only RGB transition engine
+    const transitionEngine = new RgbTransitionEngine();
+    let prevEffectKey = `${fx.id}:${fx.colour?.join(',') ?? ''}:${fx.speed}`;
+    let lastRenderedRgb: Rgb[] = keys.map(() => [0, 0, 0] as Rgb);
+    let smoothExplode = explode;
 
     let raf = 0;
     let lastFrame = 0;
+    let lastTick = performance.now();
     let lastThemeKey = '';
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+    let lastFpsSent = 0;
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       if (document.hidden) return;
       const minDelta = 1000 / Math.max(15, previewFps);
       if (now - lastFrame < minDelta - 1) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTick) / 1000));
+      lastTick = now;
       lastFrame = now;
 
-      const themeKey = `${bodyTheme}:${customBodyColor}:${graphics}:${uiTheme}`;
+      fpsAccum += dt;
+      fpsFrames += 1;
+      if (fpsAccum >= 0.6 && now - lastFpsSent > 600) {
+        onFpsReport?.(Math.round(fpsFrames / fpsAccum));
+        fpsAccum = 0;
+        fpsFrames = 0;
+        lastFpsSent = now;
+      }
+
+      const effKey = `${fx.id}:${fx.colour?.join(',') ?? ''}:${fx.speed}`;
+      if (effKey !== prevEffectKey) {
+        prevEffectKey = effKey;
+        if (!reducedMotion && lastRenderedRgb.length === keys.length) {
+          transitionEngine.trigger(lastRenderedRgb, rgbTransition, rgbTransitionMs, now);
+        }
+      }
+
+      const themeKey = `${bodyTheme}:${customBodyColor}:${graphics}:${uiTheme}:${studioBg}`;
       if (themeKey !== lastThemeKey) {
         lastThemeKey = themeKey;
-        scene.background = new THREE.Color(
-          uiTheme === 'porcelain' ? '#E4E7EC' : uiTheme === 'midnight' ? '#050506' : '#101112',
-        );
+        const bgHex =
+          studioBg === 'obsidian'
+            ? '#060708'
+            : studioBg === 'slate'
+              ? '#171A1F'
+              : studioBg === 'porcelain'
+                ? '#E4E7EC'
+                : uiTheme === 'porcelain'
+                  ? '#E4E7EC'
+                  : uiTheme === 'midnight'
+                    ? '#050506'
+                    : '#101112';
+        scene.background = new THREE.Color(bgHex);
         const pal = resolveTheme(bodyTheme, customBodyColor);
         chassisTopMat.color.set(pal.chassis);
         chassisBotMat.color.set(pal.bottomCase);
@@ -573,18 +823,34 @@
       const bloomBase = graphics === 'cinematic' ? 0.22 : graphics === 'ultra' ? 0.18 : 0.12;
       renderer.toneMappingExposure = exposure;
       bloomPass.strength = bloomBase * glowIntensity;
-      controls.autoRotate = autoRotate && !reducedMotion;
+      controls.autoRotate = (autoRotate || showcaseMode) && !reducedMotion && !userOrbiting;
       underglowMat.opacity = chassisUnderglow ? 0.36 * glowIntensity : 0.0;
 
-      if (camGoal) {
-        camera.position.lerp(camGoal.pos, 0.16);
-        controls.target.lerp(camGoal.target, 0.16);
-        if (camera.position.distanceTo(camGoal.pos) < 0.03) {
-          camera.position.copy(camGoal.pos);
-          controls.target.copy(camGoal.target);
-          camGoal = null;
-        }
-      }
+      // Magnetic pointer tilt (disabled during orbit, key editing, exploded view, or reduced motion)
+      const allowParallax =
+        parallax && !reducedMotion && !userOrbiting && !onpaint && explode < 0.04 && pointerInside;
+      const goalRx = allowParallax ? parallaxTargetX : 0;
+      const goalRy = allowParallax ? parallaxTargetY : 0;
+      const lerpFactor = 1 - Math.exp(-8.5 * dt);
+      rootGroup.rotation.x += (goalRx - rootGroup.rotation.x) * lerpFactor;
+      rootGroup.rotation.y += (goalRy - rootGroup.rotation.y) * lerpFactor;
+
+      // Smooth exploded assembly offsets + startup assembly offsets
+      smoothExplode += (explode - smoothExplode) * (1 - Math.exp(-9.0 * dt));
+      const ex = smoothExplode;
+      const exBot = -1.15 * ex + assembly.botOffset;
+      const exPcb = -0.52 * ex + assembly.pcbOffset;
+      const exPlate = 0.08 * ex + assembly.plateOffset;
+      const exSw = 0.68 * ex + assembly.swOffset;
+      const exTop = 1.25 * ex + assembly.topOffset;
+      const exKey = 1.95 * ex + assembly.keyOffset;
+
+      if (chassisBotMesh) chassisBotMesh.position.y = baseBotY + exBot;
+      if (pcbMesh) pcbMesh.position.y = basePcbY + exPcb;
+      if (plateMesh) plateMesh.position.y = basePlateY + exPlate;
+      if (chassisTopMesh) chassisTopMesh.position.y = baseTopY + exTop;
+      if (usbMesh) usbMesh.position.y = baseUsbY + exTop;
+      brandPlane.position.y = 0.13 + exTop;
 
       const t = now / 1000;
       const live = colours;
@@ -594,24 +860,83 @@
       const isWhite = bodyTheme === 'white';
       let avgR = 0, avgG = 0, avgB = 0;
 
+      // Build raw frame then run preview transition blender
+      const rawFrame: Rgb[] = new Array(keyNodes.length);
       for (const node of keyNodes) {
         const k = keys[node.index];
         let c: Rgb = live && live[node.index] ? ([...live[node.index]] as Rgb) : shade(fx, k, t, presses);
         if (lock && k.name === 'Fn') c = [255, 255, 255];
+        rawFrame[node.index] = c;
+      }
 
-        const r = Math.max(0, Math.min(255, c[0])) / 255;
-        const g = Math.max(0, Math.min(255, c[1])) / 255;
-        const b = Math.max(0, Math.min(255, c[2])) / 255;
+      const blended = transitionEngine.blend(rawFrame, keys, bounds, now);
+      if (lastRenderedRgb.length !== blended.length) {
+        lastRenderedRgb = blended.map((c) => [c[0], c[1], c[2]] as Rgb);
+      }
+
+      // Prune finished ripples
+      while (ripples.length > 0 && now - ripples[0].startedAt > 750) {
+        ripples.shift();
+      }
+
+      const [bx0, , bx1] = bounds;
+      const spanX = Math.max(1, bx1 - bx0);
+
+      for (const node of keyNodes) {
+        const k = keys[node.index];
+        const c = blended[node.index] ?? [0, 0, 0];
+        lastRenderedRgb[node.index][0] = c[0];
+        lastRenderedRgb[node.index][1] = c[1];
+        lastRenderedRgb[node.index][2] = c[2];
+
+        let r = Math.max(0, Math.min(255, c[0])) / 255;
+        let g = Math.max(0, Math.min(255, c[1])) / 255;
+        let b = Math.max(0, Math.min(255, c[2])) / 255;
+
+        // Stage D directional ignition sweep during startup
+        if (assembly.active && k) {
+          const nx = (k.cx - bx0) / spanX;
+          const gate = Math.max(0, Math.min(1, (assembly.ignitionSweep * 1.35 - nx) * 4));
+          const crest = Math.sin(gate * Math.PI) * 0.55;
+          r = r * gate + 0.85 * crest;
+          g = g * gate + 0.92 * crest;
+          b = b * gate + 1.0 * crest;
+        }
+
+        // Preview-only click ripple
+        if (ripples.length > 0 && k) {
+          for (const rp of ripples) {
+            const age = (now - rp.startedAt) / 750;
+            const dist = Math.hypot(k.cx - rp.cx, k.cy - rp.cy);
+            const ringR = age * 260;
+            const band = Math.exp(-Math.pow((dist - ringR) / 28, 2)) * (1 - age);
+            r = Math.min(1.4, r + band * 0.65);
+            g = Math.min(1.4, g + band * 0.82);
+            b = Math.min(1.4, b + band * 1.0);
+          }
+        }
+
+        // Subtle localized illumination on hovered key
+        if (hoveredKeyId === node.id) {
+          r = Math.min(1.35, r + 0.16);
+          g = Math.min(1.35, g + 0.18);
+          b = Math.min(1.35, b + 0.22);
+        }
+
+        // Apply exploded + keypress Y offsets
+        const keyY = exKey + node.pressOffset;
+        node.keyMesh.position.y = node.baseKeyY + keyY;
+        node.swMesh.position.y = node.baseSwY + exSw;
+        node.diffMesh.position.y = node.baseDiffY + exPlate;
+        if (node.legendMesh) node.legendMesh.position.y = node.baseLegendY + keyY;
+        node.ring.position.y = node.baseRingY + keyY;
+
         avgR += r; avgG += g; avgB += b;
 
-        // 1. Translucent switch housing glow (localized around 1u switch)
         node.swMat.emissive.setRGB(r, g, b);
         node.swMat.emissiveIntensity = 1.15 * gi;
-        // 2. Keep matte ABS keycap surface true to its base colour (never tint whole cap)
         node.capMat.emissiveIntensity = 0;
-        // 3. Localized plate light spill between keycaps
         node.glowMat.color.setRGB(Math.min(1.35, r * gi * 1.25), Math.min(1.35, g * gi * 1.25), Math.min(1.35, b * gi * 1.25));
-        // 4. Crisp shine-through legend (clearly readable even when LEDs are off)
         if (node.legendMat) {
           const baseL = isWhite ? 0.20 : 0.36;
           node.legendMat.color.setRGB(baseL + r * 1.05, baseL + g * 1.05, baseL + b * 1.05);
@@ -630,18 +955,24 @@
 
     return () => {
       disposed = true;
+      assemblyTl?.kill();
+      camDirector.cancel();
       cancelAnimationFrame(raf);
       ro.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       renderer.domElement.removeEventListener('pointerdown', onDown);
       renderer.domElement.removeEventListener('pointermove', onMove);
+      renderer.domElement.removeEventListener('pointerleave', onLeave);
       window.removeEventListener('pointerup', onUp);
       controls.dispose();
       envTex.dispose();
       pmrem.dispose();
       legendTexes.forEach((t) => t.dispose());
       pbtGrain.dispose();
-      underglowTexCleanup();
+      glowTex.dispose();
+      shadowTex.dispose();
+      brandTex.dispose();
       if (glbScene) {
         glbScene.traverse((obj) => {
           if (obj instanceof THREE.Mesh) obj.geometry.dispose();
@@ -656,6 +987,7 @@
       });
       chassisTopMat.dispose();
       chassisBotMat.dispose();
+      pcbMat.dispose();
       plateMat.dispose();
       usbMat.dispose();
       shadowGeo.dispose();
@@ -669,12 +1001,6 @@
       composer.dispose();
       renderer.dispose();
       renderer.domElement.remove();
-
-      function underglowTexCleanup() {
-        glowTex.dispose();
-        shadowTex.dispose();
-        brandTex.dispose();
-      }
     };
   });
 </script>
@@ -684,33 +1010,130 @@
 {:else}
   <div class="wrap" bind:this={wrapEl}>
     <div class="canvas-host" bind:this={container}></div>
-    <div class="cam-hud">
-      <button class:on={cameraMode === 'iso'} onclick={() => setCameraPreset('iso')}>Iso</button>
-      <button class:on={cameraMode === 'top'} onclick={() => setCameraPreset('top')}>Top</button>
-      <button class:on={cameraMode === 'front'} onclick={() => setCameraPreset('front')}>Front</button>
-      <button class:on={cameraMode === 'cinematic'} onclick={() => setCameraPreset('cinematic')}>Cine</button>
-      <button class:on={cameraMode === 'closeup'} onclick={() => setCameraPreset('closeup')}>Close</button>
-      <button onclick={() => fitFn?.(cameraMode, false)} title="Fit keyboard to viewport">Fit</button>
-      <button class:on={isFullscreen} onclick={toggleFullscreen} title="Toggle fullscreen preview">{isFullscreen ? 'Exit' : 'Full'}</button>
-      {#if onAutoRotateChange}
-        <button class:on={autoRotate} onclick={() => onAutoRotateChange(!autoRotate)} title="Slow product rotation">Orbit</button>
-      {/if}
-      {#if onThemeChange}
-        <span class="sep"></span>
-        {#each ['black', 'grey', 'white'] as th}
-          <button class:on={bodyTheme === th} onclick={() => onThemeChange(th as BodyTheme)}>{th[0].toUpperCase() + th.slice(1)}</button>
-        {/each}
-      {/if}
-    </div>
+
+    {#if hoveredKeyLabel}
+      <div class="hover-badge num">{hoveredKeyLabel}</div>
+    {/if}
+
+    {#if explode > 0.08 && showExplodeLabels}
+      <div class="explode-labels" aria-label="Exploded keyboard layers">
+        <span>Keycaps (OEM ABS)</span>
+        <span>Top Chassis &amp; USB-C</span>
+        <span>Mechanical Switches</span>
+        <span>Switch Plate</span>
+        <span>PCB</span>
+        <span>Bottom Chassis</span>
+      </div>
+    {/if}
+
+    {#if showcaseMode}
+      <div class="showcase-hud">
+        <button class="sc-btn" onclick={() => setCameraPreset('cinematic')}>Cine</button>
+        <button class="sc-btn" onclick={() => setCameraPreset('low')}>Low</button>
+        <button class="sc-btn" onclick={() => setCameraPreset('macro')}>Macro</button>
+        <button class="sc-btn" onclick={() => setCameraPreset('side')}>Side</button>
+        <button class="sc-btn" onclick={() => captureFn?.()} title="Export PNG screenshot">Snapshot</button>
+        <button class="sc-btn" onclick={toggleFullscreen}>{isFullscreen ? 'Exit Full' : 'Fullscreen'}</button>
+        {#if onShowcaseExit}
+          <button class="sc-btn exit" onclick={onShowcaseExit}>Exit Showcase</button>
+        {/if}
+      </div>
+    {:else}
+      <div class="cam-hud">
+        <button class:on={cameraMode === 'iso'} onclick={() => setCameraPreset('iso')}>Iso</button>
+        <button class:on={cameraMode === 'top'} onclick={() => setCameraPreset('top')}>Top</button>
+        <button class:on={cameraMode === 'front'} onclick={() => setCameraPreset('front')}>Front</button>
+        <button class:on={cameraMode === 'low'} onclick={() => setCameraPreset('low')}>Low</button>
+        <button class:on={cameraMode === 'side'} onclick={() => setCameraPreset('side')}>Side</button>
+        <button class:on={cameraMode === 'macro'} onclick={() => setCameraPreset('macro')}>Macro</button>
+        <button class:on={cameraMode === 'exploded'} onclick={() => setCameraPreset('exploded')}>Explode</button>
+        <button class:on={cameraMode === 'cinematic'} onclick={() => setCameraPreset('cinematic')}>Cine</button>
+        <button onclick={() => fitFn?.(cameraMode, reducedMotion)} title="Fit keyboard to viewport">Fit</button>
+        <button onclick={() => captureFn?.()} title="Export PNG snapshot">Snap</button>
+        <button class:on={isFullscreen} onclick={toggleFullscreen} title="Toggle fullscreen preview">{isFullscreen ? 'Exit' : 'Full'}</button>
+        {#if onAutoRotateChange}
+          <button class:on={autoRotate} onclick={() => onAutoRotateChange(!autoRotate)} title="Slow product rotation">Orbit</button>
+        {/if}
+        {#if onThemeChange}
+          <span class="sep"></span>
+          {#each ['black', 'grey', 'white'] as th}
+            <button class:on={bodyTheme === th} onclick={() => onThemeChange(th as BodyTheme)}>{th[0].toUpperCase() + th.slice(1)}</button>
+          {/each}
+        {/if}
+      </div>
+    {/if}
   </div>
 {/if}
 
 <style>
   .wrap { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg-main); }
   .canvas-host { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-  .cam-hud { position: absolute; top: 12px; right: 12px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; border-radius: var(--r-md); background: var(--bg-panel); border: 1px solid var(--border); }
-  .cam-hud button { padding: 4px 8px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--text-secondary); font-size: 11px; font-weight: 500; cursor: pointer; transition: background var(--ease), color var(--ease); }
-  .cam-hud button:hover { color: var(--text); }
+  .hover-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 3;
+    padding: 4px 8px;
+    border-radius: var(--r-sm);
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 500;
+    pointer-events: none;
+  }
+  .explode-labels {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 3;
+    display: grid;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: var(--r-md);
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 11px;
+    pointer-events: none;
+  }
+  .cam-hud,
+  .showcase-hud {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--r-md);
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+  }
+  .showcase-hud {
+    top: auto;
+    bottom: 16px;
+    right: 50%;
+    transform: translateX(50%);
+  }
+  .cam-hud button,
+  .sc-btn {
+    padding: 4px 8px;
+    border-radius: var(--r-sm);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background var(--ease), color var(--ease);
+  }
+  .cam-hud button:hover,
+  .sc-btn:hover { color: var(--text); }
   .cam-hud button.on { background: var(--bg-elevated); color: var(--text); border-color: var(--border-strong); }
+  .sc-btn.exit { color: var(--text); background: var(--bg-elevated); border-color: var(--border-strong); }
   .cam-hud .sep { width: 1px; height: 14px; background: var(--border); margin: 0 3px; }
 </style>
