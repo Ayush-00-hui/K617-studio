@@ -1,21 +1,23 @@
 @import '@fontsource-variable/inter';
 
 :root,
+:root[data-theme='graphite'],
 :root[data-theme='dark'] {
   --bg-main: #101112;
-  --bg-sidebar: #141516;
-  --bg-panel: #191B1D;
-  --bg-elevated: #222426;
-  --border: #2B2D30;
-  --border-strong: #3A3D42;
-  --text: #F4F4F5;
-  --text-secondary: #A1A1AA;
-  --text-muted: #71717A;
-  --accent: #D4D4D8;
+  --bg-sidebar: #141517;
+  --bg-panel: #181A1C;
+  --bg-elevated: #222527;
+  --border: #303438;
+  --border-strong: #3E4348;
+  --text: #F0F1F2;
+  --text-secondary: #92989F;
+  --text-muted: #686E75;
+  --accent: #D4D7DC;
   --accent-fg: #101112;
-  --ok: #38A879;
-  --danger: #D94A4A;
-  --danger-bg: rgba(217, 74, 74, 0.12);
+  --ok: #4DAA82;
+  --warn: #D49A3A;
+  --danger: #D9534F;
+  --danger-bg: rgba(217, 83, 79, 0.12);
 
   /* Compatibility aliases */
   --ink: var(--bg-main);
@@ -26,7 +28,7 @@
   --muted: var(--text-secondary);
   --faint: var(--text-muted);
 
-  --font-ui: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-ui: 'Inter Variable', 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Code', Consolas, monospace;
 
   --r-sm: 4px;
@@ -40,34 +42,48 @@
   --s5: 24px;
   --s6: 32px;
 
-  --ease: 150ms cubic-bezier(0.2, 0, 0, 1);
+  --ease: 160ms cubic-bezier(0.2, 0, 0, 1);
 
   color-scheme: dark;
 }
 
+:root[data-theme='midnight'] {
+  --bg-main: #050506;
+  --bg-sidebar: #090A0B;
+  --bg-panel: #0C0D0E;
+  --bg-elevated: #141517;
+  --border: #222426;
+  --border-strong: #303337;
+  --text: #F4F4F5;
+  --text-secondary: #8E939B;
+  --text-muted: #5D626A;
+  --accent: #E4E4E7;
+  --accent-fg: #050506;
+  --ok: #4DAA82;
+  --warn: #D49A3A;
+  --danger: #D9534F;
+  --danger-bg: rgba(217, 83, 79, 0.14);
+
+  color-scheme: dark;
+}
+
+:root[data-theme='porcelain'],
 :root[data-theme='light'] {
-  --bg-main: #F6F7F8;
-  --bg-sidebar: #EFF1F3;
+  --bg-main: #F5F6F7;
+  --bg-sidebar: #ECEEF1;
   --bg-panel: #FFFFFF;
-  --bg-elevated: #E8EBEE;
-  --border: #D5D9DF;
-  --border-strong: #BCC2CA;
-  --text: #111315;
-  --text-secondary: #535961;
-  --text-muted: #848B94;
-  --accent: #181A1D;
+  --bg-elevated: #E9ECEF;
+  --border: #D4D8DD;
+  --border-strong: #BCC2C9;
+  --text: #141618;
+  --text-secondary: #5A6068;
+  --text-muted: #868D96;
+  --accent: #181A1C;
   --accent-fg: #FFFFFF;
-  --ok: #25855A;
+  --ok: #2B8A62;
+  --warn: #B7791F;
   --danger: #C53030;
   --danger-bg: rgba(197, 48, 48, 0.10);
-
-  --ink: var(--bg-main);
-  --surface: var(--bg-panel);
-  --raised: var(--bg-elevated);
-  --line: var(--border);
-  --line-strong: var(--border-strong);
-  --muted: var(--text-secondary);
-  --faint: var(--text-muted);
 
   color-scheme: light;
 }
@@ -102,6 +118,11 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -129,7 +150,7 @@ input[type='range']::-webkit-slider-thumb {
 }
 
 input[type='range']::-webkit-slider-thumb:hover {
-  transform: scale(1.1);
+  transform: scale(1.12);
 }
 
 ::-webkit-scrollbar {

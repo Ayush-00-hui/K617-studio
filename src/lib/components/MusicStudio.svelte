@@ -163,8 +163,8 @@
 
   <section class="sec">
     <div class="viz-grid">
-      <canvas bind:this={specCanvas} width="300" height="56" aria-label="Audio spectrum"></canvas>
-      <canvas bind:this={waveCanvas} width="300" height="38" aria-label="Audio waveform"></canvas>
+      <canvas bind:this={specCanvas} width="300" height="44" aria-label="Audio spectrum"></canvas>
+      <canvas bind:this={waveCanvas} width="300" height="30" aria-label="Audio waveform"></canvas>
     </div>
     <div class="meters num">
       <div class="meter">
@@ -319,8 +319,8 @@
   .panel {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 16px;
+    gap: 10px;
+    padding: 12px;
     background: var(--bg-panel);
     border-left: 1px solid var(--border);
     overflow-y: auto;
@@ -339,8 +339,8 @@
   }
   .sec {
     display: grid;
-    gap: 10px;
-    padding-bottom: 16px;
+    gap: 8px;
+    padding-bottom: 10px;
     border-bottom: 1px solid var(--border);
   }
   h3 {

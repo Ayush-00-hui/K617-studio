@@ -47,7 +47,8 @@
   import AnimationCreator from '$lib/components/AnimationCreator.svelte';
   import MusicStudio from '$lib/components/MusicStudio.svelte';
   import PerKeyEditor, { type Tool } from '$lib/components/PerKeyEditor.svelte';
-  import { LayoutDashboard, Keyboard, Music, Grid3x3, Sliders, Monitor, Layers, Sparkles, Settings, PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
+  import Toast from '$lib/components/ui/Toast.svelte';
+  import { LayoutDashboard, Keyboard, Music, Grid3x3, Sliders, Monitor, Layers, Sparkles, Settings, Activity, PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
 
   const LABELS: Record<string, string> = {
     LShift: 'Shift', RShift: 'Shift', CapsLock: 'Caps', Backspace: '⌫', LCtrl: 'Ctrl', RCtrl: 'Ctrl',
@@ -94,7 +95,7 @@
   let message = $state('');
   let failed = $state(false);
   let pulse = $state(0);
-  let view: 'overview' | 'light' | 'live' | 'library' | 'creator' | 'music' | 'perkey' | 'screen' | 'settings' = $state('overview');
+  let view: 'overview' | 'light' | 'live' | 'library' | 'creator' | 'music' | 'perkey' | 'screen' | 'settings' | 'diagnostics' = $state('overview');
   let graphicsMode: GraphicsMode = $state(load<GraphicsMode>('prizma.graphics', 'balanced'));
   let bodyTheme: BodyTheme = $state(load<BodyTheme>('prizma.bodyTheme', 'black'));
   let customBodyColor = $state(load<string>('prizma.customBodyColor', '#2a2238'));
@@ -789,11 +790,37 @@
     localStorage.setItem('prizma.creatorBri', JSON.stringify(creatorMasterBri));
     if (view === 'creator') api.enginePreview(creatorScene());
   });
-  let uiTheme = $state<'dark' | 'light'>(
-    typeof localStorage !== 'undefined'
-      ? (JSON.parse(localStorage.getItem('prizma.uiTheme') || '"dark"') as 'dark' | 'light')
-      : 'dark',
+  const rawUiTheme = typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('prizma.uiTheme') || '"graphite"') : 'graphite';
+  let uiTheme = $state<'graphite' | 'midnight' | 'porcelain'>(
+    rawUiTheme === 'light' || rawUiTheme === 'porcelain' ? 'porcelain' :
+    rawUiTheme === 'midnight' ? 'midnight' : 'graphite',
   );
+  let inspectorCollapsed = $state(false);
+  let libViewMode = $state<'grid' | 'list'>('grid');
+  let libSort = $state<'default' | 'name' | 'category'>('default');
+  let hoveredLibKind = $state<string | null>(null);
+  let toastMsg = $state<string | null>(null);
+  let toastKind = $state<'info' | 'ok' | 'error'>('info');
+  let toastTimer: number | null = null;
+
+  function showToast(msg: string, kind: 'info' | 'ok' | 'error' = 'info') {
+    toastMsg = msg;
+    toastKind = kind;
+    if (toastTimer !== null) clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => { toastMsg = null; }, 2400);
+  }
+
+  function cycleUiTheme() {
+    uiTheme = uiTheme === 'graphite' ? 'midnight' : uiTheme === 'midnight' ? 'porcelain' : 'graphite';
+    showToast(`Theme: ${uiTheme[0].toUpperCase() + uiTheme.slice(1)}`);
+  }
+
+  const libSorted = $derived.by(() => {
+    const list = [...libFiltered];
+    if (libSort === 'name') list.sort((a, b) => tx(a.name).localeCompare(tx(b.name)));
+    else if (libSort === 'category') list.sort((a, b) => (a.category ?? '').localeCompare(b.category ?? ''));
+    return list;
+  });
   let presetCat = $state<'All' | 'Gaming' | 'Productivity' | 'Music' | 'Ambient'>('All');
   let monitors = $state<MonitorInfo[]>([]);
   let screenCfg = $state<ScreenConfig>({ monitor_index: 0, region: 'full', black_bar_detection: true, saturation: 1.6, capture_fps: 30, ambient_mode: 'cinematic' });
@@ -931,47 +958,61 @@
 </script>
 
 <div class="app">
-  <Titlebar {connected} {lock} {uiTheme} onToggleUiTheme={() => (uiTheme = uiTheme === 'dark' ? 'light' : 'dark')} />
-  <div class="body" class:collapsed={sidebarCollapsed}>
+  <Titlebar
+    {connected}
+    {lock}
+    {uiTheme}
+    onCycleUiTheme={cycleUiTheme}
+    {inspectorCollapsed}
+    onToggleInspector={() => (inspectorCollapsed = !inspectorCollapsed)}
+  />
+  <div class="body" class:collapsed={sidebarCollapsed} class:no-inspector={inspectorCollapsed}>
     <nav class="rail" aria-label={t('nav.sections')}>
       <button class="collapse-btn" onclick={() => (sidebarCollapsed = !sidebarCollapsed)} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-        {#if sidebarCollapsed}<PanelLeftOpen size={17} />{:else}<PanelLeftClose size={17} />{/if}
+        {#if sidebarCollapsed}<PanelLeftOpen size={16} strokeWidth={1.65} />{:else}<PanelLeftClose size={16} strokeWidth={1.65} />{/if}
       </button>
-      <button class:on={view === 'overview'} onclick={() => goto('overview')} title="Overview Dashboard">
-        <LayoutDashboard size={19} />
+      {#if !sidebarCollapsed}<span class="rail-grp">Workspace</span>{/if}
+      <button class:on={view === 'overview'} onclick={() => goto('overview')} title="Overview">
+        <LayoutDashboard size={17} strokeWidth={1.65} />
         {#if !sidebarCollapsed}<span>Overview</span>{/if}
       </button>
-      <button class:on={view === 'perkey'} onclick={() => goto('perkey')} title="Per-Key RGB Studio">
-        <Keyboard size={19} />
+      <button class:on={view === 'perkey'} onclick={() => goto('perkey')} title="Per-Key Lighting">
+        <Keyboard size={17} strokeWidth={1.65} />
         {#if !sidebarCollapsed}<span>{t('nav.perkey')}</span>{/if}
       </button>
-      <button class:on={view === 'music'} onclick={() => goto('music')} title="Music Sync Studio">
-        <Music size={19} />
+      <button class:on={view === 'music'} onclick={() => goto('music')} title="Music Studio">
+        <Music size={17} strokeWidth={1.65} />
         {#if !sidebarCollapsed}<span>{t('nav.music')}</span>{/if}
       </button>
-      <button class:on={view === 'library'} onclick={() => goto('library')} title="Animation Library (50+ effects)">
-        <Grid3x3 size={19} />
+      <button class:on={view === 'library'} onclick={() => goto('library')} title="Animation Library">
+        <Grid3x3 size={17} strokeWidth={1.65} />
         {#if !sidebarCollapsed}<span>{t('nav.library')}</span>{/if}
       </button>
-      <button class:on={view === 'creator'} onclick={() => goto('creator')} title="Animation Creator Timeline">
-        <Sliders size={19} />
+      <button class:on={view === 'creator'} onclick={() => goto('creator')} title="Creator Studio">
+        <Sliders size={17} strokeWidth={1.65} />
         {#if !sidebarCollapsed}<span>{t('nav.creator')}</span>{/if}
       </button>
-      <button class:on={view === 'screen'} onclick={() => goto('screen')} title="Screen Synchronization">
-        <Monitor size={19} />
+      <button class:on={view === 'screen'} onclick={() => goto('screen')} title="Screen Sync">
+        <Monitor size={17} strokeWidth={1.65} />
         {#if !sidebarCollapsed}<span>Screen</span>{/if}
       </button>
-      <button class:on={view === 'live'} onclick={() => goto('live')} title="Layer Profiles">
-        <Layers size={19} />
+      <button class:on={view === 'live'} onclick={() => goto('live')} title="Profiles">
+        <Layers size={17} strokeWidth={1.65} />
         {#if !sidebarCollapsed}<span>Profiles</span>{/if}
         {#if engine === 'live'}<i class="livedot" aria-label={t('nav.liveRunning')}></i>{/if}
       </button>
+      <div class="rail-sep"></div>
+      {#if !sidebarCollapsed}<span class="rail-grp">System</span>{/if}
       <button class:on={view === 'light'} onclick={() => goto('light')} title="Hardware Lighting">
-        <Sparkles size={19} />
+        <Sparkles size={17} strokeWidth={1.65} />
         {#if !sidebarCollapsed}<span>Hardware</span>{/if}
       </button>
-      <button class:on={view === 'settings'} onclick={() => goto('settings')} title="Application Settings">
-        <Settings size={19} />
+      <button class:on={view === 'diagnostics'} onclick={() => { goto('diagnostics'); refreshDiagnostics(); }} title="Diagnostics">
+        <Activity size={17} strokeWidth={1.65} />
+        {#if !sidebarCollapsed}<span>Diagnostics</span>{/if}
+      </button>
+      <button class:on={view === 'settings'} onclick={() => goto('settings')} title="Settings">
+        <Settings size={17} strokeWidth={1.65} />
         {#if !sidebarCollapsed}<span>{t('nav.settings')}</span>{/if}
       </button>
     </nav>
@@ -980,14 +1021,20 @@
       <main class="main">
         <div class="stage">
           {#if geo}
-            <Keyboard3D keys={geo.keys} bounds={geo.bounds} fx={draft} lock={!!lock} {pulse} colours={liveColours} graphics={graphicsMode} {previewFps} {reducedMotion} {bodyTheme} {customBodyColor} {glowIntensity} {exposure} {autoRotate} {chassisUnderglow} onThemeChange={(t) => (bodyTheme = t)} onAutoRotateChange={(v) => (autoRotate = v)} />
+            <Keyboard3D keys={geo.keys} bounds={geo.bounds} fx={draft} lock={!!lock} {pulse} colours={liveColours} graphics={graphicsMode} {previewFps} {reducedMotion} {bodyTheme} {customBodyColor} {glowIntensity} {exposure} {autoRotate} {chassisUnderglow} {uiTheme} onThemeChange={(t) => (bodyTheme = t)} onAutoRotateChange={(v) => (autoRotate = v)} />
           {/if}
         </div>
         <section class="strip">
           <div class="ov-foot">
             <div>
               <h2>K617 Studio · Redragon K617 Fizz ({geo ? `${geo.keys.length} keys` : '61 keys'})</h2>
-              <p class="hint" style="margin:0;">Interactive 3D preview synchronized with the Rust RGB engine.</p>
+              <p class="hint" style="margin:0;">
+                {#if libRecent.length > 0}
+                  Recent: {libRecent.slice(0, 3).map((k) => tx((SW.find((s) => s.kind === k) ?? SW[0]).name)).join(' · ')}
+                {:else}
+                  Interactive 3D preview synchronized with the Rust RGB engine.
+                {/if}
+              </p>
             </div>
             <div class="quick-nav">
               <button class="qbtn" onclick={() => goto('music')}>Music Sync</button>
@@ -1020,7 +1067,7 @@
       <main class="main">
         <div class="stage">
           {#if geo}
-            <Keyboard3D keys={geo.keys} bounds={geo.bounds} fx={draft} lock={!!lock} {pulse} graphics={graphicsMode} {previewFps} {reducedMotion} {bodyTheme} {glowIntensity} {exposure} onThemeChange={(t) => (bodyTheme = t)} />
+            <Keyboard3D keys={geo.keys} bounds={geo.bounds} fx={draft} lock={!!lock} {pulse} graphics={graphicsMode} {previewFps} {reducedMotion} {bodyTheme} {glowIntensity} {exposure} {uiTheme} onThemeChange={(t) => (bodyTheme = t)} />
           {/if}
           {#if REACTIVE.has(draft.id)}
             <p class="pressnote"><KeyPressIcon />{t('light.pressNote')}</p>
@@ -1062,6 +1109,7 @@
               {bodyTheme}
               {glowIntensity}
               {exposure}
+              {uiTheme}
               onThemeChange={(t) => (bodyTheme = t)}
             />
           {/if}
@@ -1142,14 +1190,24 @@
               {bodyTheme}
               {glowIntensity}
               {exposure}
+              {uiTheme}
               onThemeChange={(t) => (bodyTheme = t)}
             />
           {/if}
         </div>
         <section class="strip" aria-label="Animation Library">
           <div class="lib-head">
-            <h2>Animation Library ({libFiltered.length})</h2>
-            <input class="lib-search" type="search" placeholder="Search 50+ effects…" bind:value={libSearch} />
+            <h2>Animation Library ({libSorted.length})</h2>
+            <div class="quick-nav">
+              <select class="lib-sort" bind:value={libSort} aria-label="Sort animations">
+                <option value="default">Default Order</option>
+                <option value="name">Name (A–Z)</option>
+                <option value="category">Category</option>
+              </select>
+              <button class="qbtn" class:active={libViewMode === 'grid'} onclick={() => (libViewMode = 'grid')}>Grid</button>
+              <button class="qbtn" class:active={libViewMode === 'list'} onclick={() => (libViewMode = 'list')}>List</button>
+              <input class="lib-search" type="search" placeholder="Search 50+ effects…" bind:value={libSearch} />
+            </div>
           </div>
           <div class="lib-cats">
             <button class="cat" class:on={libCat === 'all'} onclick={() => (libCat = 'all')}>All</button>
@@ -1159,14 +1217,17 @@
             {/each}
           </div>
           <div class="groups">
-            <div class="swgrid">
-              {#each libFiltered as s (s.kind)}
+            <div class={libViewMode === 'grid' ? 'swgrid' : 'swlist'}>
+              {#each libSorted as s (s.kind)}
                 <button
                   class="swtile"
+                  class:list={libViewMode === 'list'}
                   class:selected={s.kind === libEffect.kind}
+                  onmouseenter={() => (hoveredLibKind = s.kind)}
+                  onmouseleave={() => (hoveredLibKind = null)}
                   onclick={() => pickLibraryEffect(s.kind)}
                 >
-                  <SwPreviewThumb kind={s.kind} fallbackThumb={s.thumb} />
+                  <SwPreviewThumb kind={s.kind} fallbackThumb={s.thumb} active={hoveredLibKind === s.kind || s.kind === libEffect.kind} />
                   <span class="name">{libFavs.includes(s.kind) ? '★ ' : ''}{tx(s.name)}</span>
                 </button>
               {/each}
@@ -1210,6 +1271,7 @@
               {bodyTheme}
               {glowIntensity}
               {exposure}
+              {uiTheme}
               onThemeChange={(t) => (bodyTheme = t)}
             />
           {/if}
@@ -1274,6 +1336,7 @@
               {bodyTheme}
               {glowIntensity}
               {exposure}
+              {uiTheme}
               onThemeChange={(t) => (bodyTheme = t)}
             />
           {/if}
@@ -1344,6 +1407,7 @@
               {bodyTheme}
               {glowIntensity}
               {exposure}
+              {uiTheme}
               onThemeChange={(t) => (bodyTheme = t)}
             />
           {/if}
@@ -1399,7 +1463,7 @@
       <main class="main">
         <div class="stage">
           {#if geo}
-            <Keyboard3D keys={geo.keys} bounds={geo.bounds} fx={draft} lock={!!lock} pulse={0} colours={liveColours} graphics={graphicsMode} {previewFps} {reducedMotion} {bodyTheme} {glowIntensity} {exposure} onThemeChange={(t) => (bodyTheme = t)} />
+            <Keyboard3D keys={geo.keys} bounds={geo.bounds} fx={draft} lock={!!lock} pulse={0} colours={liveColours} graphics={graphicsMode} {previewFps} {reducedMotion} {bodyTheme} {glowIntensity} {exposure} {uiTheme} onThemeChange={(t) => (bodyTheme = t)} />
           {/if}
           <p class="banner soft">Screen Sync captures a 16×6 colour grid from your primary display only while active (never saved or uploaded).</p>
         </div>
@@ -1484,15 +1548,42 @@
           {/if}
         </div>
       </aside>
+    {:else if view === 'diagnostics'}
+      <main class="settings">
+        <h2>Diagnostics &amp; Hardware Telemetry</h2>
+        <section>
+          <h3>Connection &amp; Engine Counters</h3>
+          <p class="hint">Measured local USB HID, WebGL preview, and Windows system telemetry. Zero keystrokes or screen pixels are logged.</p>
+          <div class="choices" style="margin-bottom:12px;">
+            <button onclick={() => { refreshDiagnostics(); showToast('Telemetry refreshed', 'ok'); }}>Refresh Telemetry</button>
+            <button onclick={() => { exportDiagnosticReport(); showToast('Diagnostic JSON exported', 'ok'); }}>Export Diagnostic JSON</button>
+            <button onclick={() => { goto('perkey'); if (geo) setPerkeyColors(Object.fromEntries(geo.keys.map((k) => [k.id, [255, 0, 0, 64]])), false); showToast('Red channel test (25%)'); }}>Test Red (25%)</button>
+            <button onclick={() => { goto('perkey'); if (geo) setPerkeyColors(Object.fromEntries(geo.keys.map((k) => [k.id, [0, 255, 0, 64]])), false); showToast('Green channel test (25%)'); }}>Test Green (25%)</button>
+            <button onclick={() => { goto('perkey'); if (geo) setPerkeyColors(Object.fromEntries(geo.keys.map((k) => [k.id, [0, 0, 255, 64]])), false); showToast('Blue channel test (25%)'); }}>Test Blue (25%)</button>
+          </div>
+          <div class="mono" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:12px;padding:14px;border-radius:var(--r-md);background:var(--bg-panel);border:1px solid var(--border);">
+            <div><span style="color:var(--text-muted);">Device</span><br><b>Redragon K617 Fizz ({geo?.keys.length ?? 61} keys)</b></div>
+            <div><span style="color:var(--text-muted);">USB ID</span><br><b>VID_258A · PID_0049</b></div>
+            <div><span style="color:var(--text-muted);">Engine State</span><br><b>{connected ? engine.toUpperCase() : 'OFFLINE'}</b></div>
+            <div><span style="color:var(--text-muted);">Render / HID</span><br><b>{engineStats.fps.toFixed(0)} FPS · {engineStats.hid_ms.toFixed(1)} ms</b></div>
+            <div><span style="color:var(--text-muted);">Frame Processing</span><br><b>{engineStats.frame_ms.toFixed(2)} ms</b></div>
+            <div><span style="color:var(--text-muted);">Sent / Skipped</span><br><b>{engineStats.frames_sent} / {engineStats.frames_skipped}</b></div>
+            <div><span style="color:var(--text-muted);">CPU / RAM</span><br><b>{sysTel ? `${sysTel.cpu_pct.toFixed(1)}% / ${sysTel.ram_pct.toFixed(0)}%` : 'Click Refresh'}</b></div>
+            <div><span style="color:var(--text-muted);">GPU / Temp</span><br><b>{sysTel?.gpu_pct != null ? `${sysTel.gpu_pct.toFixed(0)}% · ${sysTel.gpu_temp_c?.toFixed(0) ?? '—'}°C` : 'Unavailable'}</b></div>
+            <div><span style="color:var(--text-muted);">Battery / Caps</span><br><b>{sysTel?.battery_pct != null ? `${sysTel.battery_pct}%${sysTel.ac_online ? ' (AC)' : ''}` : 'N/A'} · {sysTel?.caps_lock ? 'CAPS' : 'caps'}</b></div>
+          </div>
+        </section>
+      </main>
     {:else}
       <main class="settings">
         <h2>{t('set.title')}</h2>
         <section>
           <h3>Appearance</h3>
-          <p class="hint">Neutral dark or light studio surface.</p>
+          <p class="hint">Choose Graphite (default), Midnight (OLED black), or Porcelain (neutral light).</p>
           <div class="choices">
-            <button class:on={uiTheme === 'dark'} onclick={() => (uiTheme = 'dark')}>Dark</button>
-            <button class:on={uiTheme === 'light'} onclick={() => (uiTheme = 'light')}>Light</button>
+            <button class:on={uiTheme === 'graphite'} onclick={() => { uiTheme = 'graphite'; showToast('Theme: Graphite'); }}>Graphite</button>
+            <button class:on={uiTheme === 'midnight'} onclick={() => { uiTheme = 'midnight'; showToast('Theme: Midnight'); }}>Midnight</button>
+            <button class:on={uiTheme === 'porcelain'} onclick={() => { uiTheme = 'porcelain'; showToast('Theme: Porcelain'); }}>Porcelain</button>
           </div>
         </section>
         <section>
@@ -1551,25 +1642,6 @@
           </div>
         </section>
         <section>
-          <h3>Diagnostics &amp; Hardware Telemetry</h3>
-          <p class="hint">Measured local hardware, USB HID, and Windows telemetry. Zero keystrokes or screen pixels are logged.</p>
-          <div class="choices" style="margin-bottom:10px;">
-            <button onclick={refreshDiagnostics}>Refresh Telemetry</button>
-            <button onclick={exportDiagnosticReport}>Export Diagnostic JSON</button>
-            <button onclick={() => { goto('perkey'); if (geo) setPerkeyColors(Object.fromEntries(geo.keys.map((k) => [k.id, [255, 0, 0, 64]])), false); }}>Test Red (25%)</button>
-            <button onclick={() => { goto('perkey'); if (geo) setPerkeyColors(Object.fromEntries(geo.keys.map((k) => [k.id, [0, 255, 0, 64]])), false); }}>Test Green (25%)</button>
-            <button onclick={() => { goto('perkey'); if (geo) setPerkeyColors(Object.fromEntries(geo.keys.map((k) => [k.id, [0, 0, 255, 64]])), false); }}>Test Blue (25%)</button>
-          </div>
-          <div class="num" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12px;padding:12px;border-radius:var(--r-md);background:var(--bg-panel);border:1px solid var(--border);">
-            <div><span style="color:var(--text-muted);">Device</span><br><b>K617 Fizz ({geo?.keys.length ?? 61} keys)</b></div>
-            <div><span style="color:var(--text-muted);">Render / HID</span><br><b>{engineStats.fps.toFixed(0)} FPS · {engineStats.hid_ms.toFixed(1)} ms</b></div>
-            <div><span style="color:var(--text-muted);">Frames Sent / Skipped</span><br><b>{engineStats.frames_sent} / {engineStats.frames_skipped}</b></div>
-            <div><span style="color:var(--text-muted);">CPU / RAM</span><br><b>{sysTel ? `${sysTel.cpu_pct.toFixed(1)}% / ${sysTel.ram_pct.toFixed(0)}%` : 'Click Refresh'}</b></div>
-            <div><span style="color:var(--text-muted);">GPU / Temp</span><br><b>{sysTel?.gpu_pct != null ? `${sysTel.gpu_pct.toFixed(0)}% · ${sysTel.gpu_temp_c?.toFixed(0) ?? '—'}°C` : 'Unavailable'}</b></div>
-            <div><span style="color:var(--text-muted);">Battery / Caps</span><br><b>{sysTel?.battery_pct != null ? `${sysTel.battery_pct}%${sysTel.ac_online ? ' (AC)' : ''}` : 'N/A'} · {sysTel?.caps_lock ? 'CAPS' : 'caps'}</b></div>
-          </div>
-        </section>
-        <section>
           <h3>About &amp; Disclaimer</h3>
           <p class="hint" style="margin-bottom:6px;"><strong>K617 Studio</strong> — Advanced RGB Control (v1.0.2). Unofficial, independently developed RGB control application; not affiliated with or endorsed by Redragon.</p>
           <p class="hint" style="margin:0;">Open-source under GPL-3.0-or-later. Based on upstream Prizma by Mert Demirdöven (github.com/Guidin9/prizma).</p>
@@ -1577,6 +1649,7 @@
       </main>
     {/if}
   </div>
+  <Toast message={toastMsg} kind={toastKind} />
   <ControlDock
     {connected}
     live={engine === 'live'}
@@ -1597,9 +1670,14 @@
 
 <style>
   .app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; overflow: hidden; }
-  .body { display: grid; grid-template-columns: 76px minmax(0, 1fr) 340px; min-height: 0; overflow: hidden; }
+  .body { display: grid; grid-template-columns: 78px minmax(0, 1fr) 340px; min-height: 0; overflow: hidden; transition: grid-template-columns var(--ease); }
   .body.collapsed { grid-template-columns: 52px minmax(0, 1fr) 340px; }
-  .collapse-btn { padding: 6px 0 !important; color: var(--text-muted) !important; margin-bottom: 4px; }
+  .body.no-inspector { grid-template-columns: 78px minmax(0, 1fr); }
+  .body.collapsed.no-inspector { grid-template-columns: 52px minmax(0, 1fr); }
+  .body.no-inspector > :global(aside) { display: none; }
+  .collapse-btn { padding: 6px 0 !important; color: var(--text-muted) !important; margin-bottom: 2px; }
+  .rail-grp { font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); text-align: center; margin: 4px 0 2px; }
+  .rail-sep { height: 1px; background: var(--border); margin: 6px 8px; }
   .rail { display: flex; flex-direction: column; gap: 4px; padding: 8px 6px; border-right: 1px solid var(--border); overflow-y: auto; background: var(--bg-sidebar); z-index: 2; }
   .rail button { position: relative; display: grid; justify-items: center; gap: 3px; padding: 8px 0; border: none; border-radius: var(--r-md); background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 500; cursor: pointer; transition: background var(--ease), color var(--ease); }
   .rail button:hover { color: var(--text); background: var(--bg-elevated); }
@@ -1620,7 +1698,11 @@
   .groups { display: grid; gap: 16px; max-height: 260px; overflow-y: auto; padding: 2px; }
   .group h2 { font-size: 13px; margin-bottom: 8px; }
   .swgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .swlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
   .swtile { position: relative; display: grid; gap: 8px; padding: 10px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--bg-main); text-align: left; cursor: pointer; transition: border-color var(--ease), background var(--ease); }
+  .swtile.list { grid-template-columns: 72px 1fr; align-items: center; padding: 6px 10px; }
+  .swtile.list :global(canvas) { height: 22px !important; }
+  .lib-sort { height: 28px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg-main); color: var(--text); font-size: 12px; }
   .swtile:hover { background: var(--bg-elevated); border-color: var(--border-strong); }
   .swtile.selected { background: var(--bg-elevated); border-color: var(--accent); }
   .thumb { height: 32px; border-radius: var(--r-sm); }

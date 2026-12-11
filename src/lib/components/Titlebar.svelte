@@ -1,18 +1,33 @@
 <script lang="ts">
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { Sun, Moon, Minus, Square, X } from '@lucide/svelte';
+  import { Sun, Moon, Contrast, PanelRightClose, PanelRightOpen, Minus, Square, X } from '@lucide/svelte';
   import { isTauriEnv } from '../mockPreview';
   import { t } from '../i18n.svelte';
+
+  export type UiTheme = 'graphite' | 'midnight' | 'porcelain';
 
   interface Props {
     connected: boolean;
     lock: boolean | null;
-    uiTheme?: 'dark' | 'light';
-    onToggleUiTheme?: () => void;
+    uiTheme?: UiTheme;
+    onCycleUiTheme?: () => void;
+    inspectorCollapsed?: boolean;
+    onToggleInspector?: () => void;
   }
 
-  let { connected, lock, uiTheme = 'dark', onToggleUiTheme }: Props = $props();
+  let {
+    connected,
+    lock,
+    uiTheme = 'graphite',
+    onCycleUiTheme,
+    inspectorCollapsed = false,
+    onToggleInspector,
+  }: Props = $props();
   const win = isTauriEnv() ? getCurrentWindow() : null;
+
+  const themeLabel = $derived(
+    uiTheme === 'graphite' ? 'Graphite' : uiTheme === 'midnight' ? 'Midnight' : 'Porcelain',
+  );
 </script>
 
 <header class="bar" data-tauri-drag-region>
@@ -34,17 +49,33 @@
   </div>
 
   <div class="controls">
-    {#if onToggleUiTheme}
+    {#if onToggleInspector}
       <button
         class="win-btn"
-        title={uiTheme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
-        aria-label="Toggle UI theme"
-        onclick={onToggleUiTheme}
+        title={inspectorCollapsed ? 'Show Inspector' : 'Hide Inspector'}
+        aria-label="Toggle right inspector"
+        onclick={onToggleInspector}
       >
-        {#if uiTheme === 'dark'}
-          <Sun size={14} strokeWidth={1.65} />
+        {#if inspectorCollapsed}
+          <PanelRightOpen size={14} strokeWidth={1.65} />
         {:else}
-          <Moon size={14} strokeWidth={1.65} />
+          <PanelRightClose size={14} strokeWidth={1.65} />
+        {/if}
+      </button>
+    {/if}
+    {#if onCycleUiTheme}
+      <button
+        class="win-btn theme-pill"
+        title={`Theme: ${themeLabel} (click to cycle)`}
+        aria-label="Cycle UI theme"
+        onclick={onCycleUiTheme}
+      >
+        {#if uiTheme === 'porcelain'}
+          <Sun size={13} strokeWidth={1.65} />
+        {:else if uiTheme === 'midnight'}
+          <Moon size={13} strokeWidth={1.65} />
+        {:else}
+          <Contrast size={13} strokeWidth={1.65} />
         {/if}
       </button>
     {/if}
@@ -62,11 +93,11 @@
 
 <style>
   .bar {
-    height: 44px;
+    height: 40px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 8px 0 16px;
+    padding: 0 6px 0 16px;
     border-bottom: 1px solid var(--border);
     background: var(--bg-sidebar);
   }
@@ -76,7 +107,7 @@
     gap: 8px;
   }
   .word {
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--text);
@@ -94,11 +125,11 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 10px;
+    padding: 2px 10px;
     border-radius: var(--r-sm);
     background: var(--bg-panel);
     border: 1px solid var(--border);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 500;
     color: var(--text-secondary);
   }
@@ -112,7 +143,7 @@
     background: var(--text-muted);
   }
   .fn-badge {
-    padding: 3px 8px;
+    padding: 2px 8px;
     border-radius: var(--r-sm);
     border: 1px solid var(--border);
     font-size: 11px;
@@ -129,8 +160,8 @@
     gap: 2px;
   }
   .win-btn {
-    width: 32px;
-    height: 28px;
+    width: 30px;
+    height: 26px;
     display: grid;
     place-items: center;
     border: none;

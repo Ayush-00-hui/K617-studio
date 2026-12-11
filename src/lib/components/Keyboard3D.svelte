@@ -43,6 +43,7 @@
     exposure?: number;
     autoRotate?: boolean;
     chassisUnderglow?: boolean;
+    uiTheme?: 'graphite' | 'midnight' | 'porcelain';
     onThemeChange?: (t: BodyTheme) => void;
     onAutoRotateChange?: (v: boolean) => void;
   }
@@ -66,6 +67,7 @@
     exposure = 1.12,
     autoRotate = false,
     chassisUnderglow = false,
+    uiTheme = 'graphite',
     onThemeChange,
     onAutoRotateChange,
   }: Props = $props();
@@ -550,9 +552,12 @@
       if (now - lastFrame < minDelta - 1) return;
       lastFrame = now;
 
-      const themeKey = `${bodyTheme}:${customBodyColor}:${graphics}`;
+      const themeKey = `${bodyTheme}:${customBodyColor}:${graphics}:${uiTheme}`;
       if (themeKey !== lastThemeKey) {
         lastThemeKey = themeKey;
+        scene.background = new THREE.Color(
+          uiTheme === 'porcelain' ? '#E4E7EC' : uiTheme === 'midnight' ? '#050506' : '#101112',
+        );
         const pal = resolveTheme(bodyTheme, customBodyColor);
         chassisTopMat.color.set(pal.chassis);
         chassisBotMat.color.set(pal.bottomCase);
@@ -701,7 +706,7 @@
 {/if}
 
 <style>
-  .wrap { position: relative; width: 100%; height: 100%; overflow: hidden; background: #101112; }
+  .wrap { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg-main); }
   .canvas-host { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
   .cam-hud { position: absolute; top: 12px; right: 12px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; border-radius: var(--r-md); background: var(--bg-panel); border: 1px solid var(--border); }
   .cam-hud button { padding: 4px 8px; border-radius: var(--r-sm); border: 1px solid transparent; background: transparent; color: var(--text-secondary); font-size: 11px; font-weight: 500; cursor: pointer; transition: background var(--ease), color var(--ease); }
