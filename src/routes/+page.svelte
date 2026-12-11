@@ -123,6 +123,7 @@
   let explode = $state(0);
   let showExplodeLabels = $state(true);
   let showcaseMode = $state(false);
+  let settingsTab = $state<'general' | 'appearance' | 'device' | 'performance' | 'accessibility' | 'advanced' | 'about'>('general');
   let screenBri = $state(load<number>('prizma.screenBri', 0.6));
   let screenSpeed = $state(load<number>('prizma.screenSpeed', 1.0));
 
@@ -1005,30 +1006,21 @@
       <button class="collapse-btn" onclick={() => (sidebarCollapsed = !sidebarCollapsed)} title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
         {#if sidebarCollapsed}<PanelLeftOpen size={16} strokeWidth={1.65} />{:else}<PanelLeftClose size={16} strokeWidth={1.65} />{/if}
       </button>
-      {#if !sidebarCollapsed}<span class="rail-grp">Workspace</span>{/if}
       <button class:on={view === 'overview'} onclick={() => goto('overview')} title="Overview">
         <LayoutDashboard size={17} strokeWidth={1.65} />
         {#if !sidebarCollapsed}<span>Overview</span>{/if}
       </button>
-      <button class:on={view === 'perkey'} onclick={() => goto('perkey')} title="Per-Key Lighting">
+      <button class:on={view === 'perkey' || view === 'light' || view === 'screen'} onclick={() => goto('perkey')} title="Lighting Studio">
         <Keyboard size={17} strokeWidth={1.65} />
-        {#if !sidebarCollapsed}<span>{t('nav.perkey')}</span>{/if}
+        {#if !sidebarCollapsed}<span>Lighting</span>{/if}
       </button>
       <button class:on={view === 'music'} onclick={() => goto('music')} title="Music Studio">
         <Music size={17} strokeWidth={1.65} />
-        {#if !sidebarCollapsed}<span>{t('nav.music')}</span>{/if}
+        {#if !sidebarCollapsed}<span>Music</span>{/if}
       </button>
-      <button class:on={view === 'library'} onclick={() => goto('library')} title="Animation Library">
+      <button class:on={view === 'library' || view === 'creator'} onclick={() => goto('library')} title="Effects & Custom Creator">
         <Grid3x3 size={17} strokeWidth={1.65} />
-        {#if !sidebarCollapsed}<span>{t('nav.library')}</span>{/if}
-      </button>
-      <button class:on={view === 'creator'} onclick={() => goto('creator')} title="Creator Studio">
-        <Sliders size={17} strokeWidth={1.65} />
-        {#if !sidebarCollapsed}<span>{t('nav.creator')}</span>{/if}
-      </button>
-      <button class:on={view === 'screen'} onclick={() => goto('screen')} title="Screen Sync">
-        <Monitor size={17} strokeWidth={1.65} />
-        {#if !sidebarCollapsed}<span>Screen</span>{/if}
+        {#if !sidebarCollapsed}<span>Effects</span>{/if}
       </button>
       <button class:on={view === 'live'} onclick={() => goto('live')} title="Profiles">
         <Layers size={17} strokeWidth={1.65} />
@@ -1036,16 +1028,7 @@
         {#if engine === 'live'}<i class="livedot" aria-label={t('nav.liveRunning')}></i>{/if}
       </button>
       <div class="rail-sep"></div>
-      {#if !sidebarCollapsed}<span class="rail-grp">System</span>{/if}
-      <button class:on={view === 'light'} onclick={() => goto('light')} title="Hardware Lighting">
-        <Sparkles size={17} strokeWidth={1.65} />
-        {#if !sidebarCollapsed}<span>Hardware</span>{/if}
-      </button>
-      <button class:on={view === 'diagnostics'} onclick={() => { goto('diagnostics'); refreshDiagnostics(); }} title="Diagnostics">
-        <Activity size={17} strokeWidth={1.65} />
-        {#if !sidebarCollapsed}<span>Diagnostics</span>{/if}
-      </button>
-      <button class:on={view === 'settings'} onclick={() => goto('settings')} title="Settings">
+      <button class:on={view === 'settings' || view === 'diagnostics'} onclick={() => { goto('settings'); if (settingsTab === 'advanced') refreshDiagnostics(); }} title="Settings">
         <Settings size={17} strokeWidth={1.65} />
         {#if !sidebarCollapsed}<span>{t('nav.settings')}</span>{/if}
       </button>
@@ -1084,6 +1067,7 @@
               onThemeChange={(t) => (bodyTheme = t)}
               onAutoRotateChange={(v) => (autoRotate = v)}
               onExplodeChange={(v) => (explode = v)}
+              onShowcaseEnter={() => (showcaseMode = true)}
               onShowcaseExit={() => (showcaseMode = false)}
             />
           {/if}
@@ -1109,9 +1093,9 @@
             <div class="quick-nav">
               <button class="qbtn" onclick={() => (explode = explode > 0.05 ? 0 : 0.85)}>{explode > 0.05 ? 'Assemble' : 'Explode'}</button>
               <button class="qbtn" onclick={() => (showcaseMode = true)}>Showcase</button>
-              <button class="qbtn" onclick={() => goto('music')}>Music Sync</button>
-              <button class="qbtn" onclick={() => goto('library')}>Animations</button>
-              <button class="qbtn" onclick={() => goto('perkey')}>Per-Key Editor</button>
+              <button class="qbtn" onclick={() => goto('perkey')}>Lighting</button>
+              <button class="qbtn" onclick={() => goto('music')}>Music</button>
+              <button class="qbtn" onclick={() => goto('library')}>Effects</button>
             </div>
           </div>
         </section>
@@ -1149,7 +1133,14 @@
           {/if}
         </div>
         <section class="strip" aria-label={t('light.stripAria')}>
-          <h2>{t('light.strip')}</h2>
+          <div class="ov-foot" style="margin-bottom:10px;">
+            <h2 style="margin:0;">{t('light.strip')}</h2>
+            <div class="quick-nav">
+              <button class="qbtn" onclick={() => goto('perkey')}>Per-Key</button>
+              <button class="qbtn active" onclick={() => goto('light')}>Hardware</button>
+              <button class="qbtn" onclick={() => goto('screen')}>Screen Sync</button>
+            </div>
+          </div>
           <div class="grid">
             {#each catalog as e (e.id)}
               <EffectTile info={e} effect={e.id === draft.id ? draft : (stored[e.id] ?? draft)} selected={e.id === draft.id} applied={applied?.id === e.id && engine !== 'live'} onpick={() => pick(e.id)} />
@@ -1267,7 +1258,13 @@
         </div>
         <section class="strip" aria-label="Animation Library">
           <div class="lib-head">
-            <h2>Animation Library ({libSorted.length})</h2>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <h2 style="margin:0;">Animation Library ({libSorted.length})</h2>
+              <div class="quick-nav">
+                <button class="qbtn active" onclick={() => goto('library')}>Library</button>
+                <button class="qbtn" onclick={() => goto('creator')}>Custom Effects</button>
+              </div>
+            </div>
             <div class="quick-nav">
               <select class="lib-sort" bind:value={libSort} aria-label="Sort animations">
                 <option value="default">Default Order</option>
@@ -1348,7 +1345,13 @@
           <p class="banner soft">Click or drag keys to select targets for a track · Double-click any timeline lane to add a keyframe</p>
         </div>
         <section class="strip">
-          <h2>Animation Creator · {creatorClip.tracks.length} tracks · {creatorClip.duration.toFixed(1)}s</h2>
+          <div class="ov-foot">
+            <h2 style="margin:0;">Animation Creator · {creatorClip.tracks.length} tracks · {creatorClip.duration.toFixed(1)}s</h2>
+            <div class="quick-nav">
+              <button class="qbtn" onclick={() => goto('library')}>Library</button>
+              <button class="qbtn active" onclick={() => goto('creator')}>Custom Effects</button>
+            </div>
+          </div>
         </section>
       </main>
       <AnimationCreator
@@ -1487,7 +1490,14 @@
         </div>
         <section class="strip">
           <div class="ov-foot">
-            <h2>Per-Key Studio · {geo ? `${geo.keys.length} keys (${layoutId.toUpperCase()})` : ''}</h2>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <h2 style="margin:0;">Per-Key Studio · {geo ? `${geo.keys.length} keys (${layoutId.toUpperCase()})` : ''}</h2>
+              <div class="quick-nav">
+                <button class="qbtn active" onclick={() => goto('perkey')}>Per-Key</button>
+                <button class="qbtn" onclick={() => goto('light')}>Hardware</button>
+                <button class="qbtn" onclick={() => goto('screen')}>Screen Sync</button>
+              </div>
+            </div>
             <div class="quick-nav">
               {#if seqTestActive && geo}
                 {@const curKey = geo.keys[seqTestIndex]}
@@ -1548,7 +1558,14 @@
           <p class="banner soft">Screen Sync captures a 16×6 colour grid from your primary display only while active (never saved or uploaded).</p>
         </div>
         <section class="strip">
-          <h2>Screen Synchronization</h2>
+          <div class="ov-foot" style="margin-bottom:8px;">
+            <h2 style="margin:0;">Screen Synchronization</h2>
+            <div class="quick-nav">
+              <button class="qbtn" onclick={() => goto('perkey')}>Per-Key</button>
+              <button class="qbtn" onclick={() => goto('light')}>Hardware</button>
+              <button class="qbtn active" onclick={() => goto('screen')}>Screen Sync</button>
+            </div>
+          </div>
           <p class="hint">Ambient lighting samples screen edges in real time and maps colours onto the 61-key layout.</p>
         </section>
       </main>
@@ -1656,107 +1673,157 @@
       </main>
     {:else}
       <main class="settings">
-        <h2>{t('set.title')}</h2>
-        <section>
-          <h3>Appearance</h3>
-          <p class="hint">Choose Graphite (default), Midnight (OLED black), or Porcelain (neutral light).</p>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+          <h2 style="margin:0;">{t('set.title')}</h2>
           <div class="choices">
-            <button class:on={uiTheme === 'graphite'} onclick={() => { uiTheme = 'graphite'; showToast('Theme: Graphite'); }}>Graphite</button>
-            <button class:on={uiTheme === 'midnight'} onclick={() => { uiTheme = 'midnight'; showToast('Theme: Midnight'); }}>Midnight</button>
-            <button class:on={uiTheme === 'porcelain'} onclick={() => { uiTheme = 'porcelain'; showToast('Theme: Porcelain'); }}>Porcelain</button>
-          </div>
-        </section>
-        <section>
-          <h3>{t('set.language')}</h3>
-          <div class="choices">
-            {#each LANGS as l (l.id)}
-              <button class:on={i18n.lang === l.id} lang={l.id} onclick={() => setLang(l.id)}>{l.name}</button>
+            {#each [['general', 'General'], ['appearance', 'Appearance'], ['device', 'Device'], ['performance', 'Performance'], ['accessibility', 'Accessibility'], ['advanced', 'Advanced'], ['about', 'About']] as [tid, tlbl]}
+              <button class:on={settingsTab === tid} onclick={() => { settingsTab = tid as typeof settingsTab; if (tid === 'advanced') refreshDiagnostics(); }}>{tlbl}</button>
             {/each}
           </div>
-        </section>
-        <section>
-          <h3>{t('set.layout')}</h3>
-          <p class="hint">{t('set.layoutHint')}</p>
-          <div class="choices">
-            {#each layouts as l (l.id)}
-              <button class:on={layoutId === l.id} onclick={() => (layoutId = l.id)}>{LAYOUT_NAMES[l.id] ? tx(LAYOUT_NAMES[l.id]) : l.name}</button>
-            {/each}
-          </div>
-        </section>
-        <section>
-          <h3>{t('set.startup')}</h3>
-          <p class="hint">{t('set.autostartHint')}</p>
-          <button class="toggle" class:on={autostart} role="switch" aria-checked={autostart} onclick={toggleAutostart}>
-            <span class="track" aria-hidden="true"></span>{t('set.autostart')}
-          </button>
-        </section>
-        <section>
-          <h3>Motion, Startup &amp; Transitions</h3>
-          <p class="hint">Configure startup sequence, pointer parallax, click ripples, and preview-only RGB transitions.</p>
-          <div class="choices">
-            <button class:on={startupMode === 'cinematic'} onclick={() => (startupMode = 'cinematic')}>Cinematic Startup</button>
-            <button class:on={startupMode === 'quick'} onclick={() => (startupMode = 'quick')}>Quick Startup</button>
-            <button class:on={startupMode === 'off'} onclick={() => (startupMode = 'off')}>Skip Startup</button>
-            <button onclick={replayStartup}>Replay Intro</button>
-          </div>
-          <div class="choices" style="margin-top:10px;">
-            <button class:on={interfaceMotion} onclick={() => (interfaceMotion = !interfaceMotion)}>Interface Motion</button>
-            <button class:on={parallax} onclick={() => (parallax = !parallax)}>Pointer Parallax</button>
-            <button class:on={reactiveRipple} onclick={() => (reactiveRipple = !reactiveRipple)}>Click Ripple</button>
-          </div>
-          <div class="choices" style="margin-top:10px;">
-            {#each [['crossfade', 'Crossfade'], ['wipe', 'Wipe'], ['center', 'Centre-Out'], ['ignition', 'Ignition'], ['dissolve', 'Dissolve'], ['sequential', 'Sequential']] as [m, lbl]}
-              <button class:on={rgbTransition === m} onclick={() => (rgbTransition = m as RgbTransitionMode)}>{lbl}</button>
-            {/each}
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px;align-items:end;">
-            <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">
-              <span>Transition Duration <b>{rgbTransitionMs} ms</b></span>
-              <input type="range" min="120" max="600" step="20" bind:value={rgbTransitionMs} />
-            </label>
+        </div>
+
+        {#if settingsTab === 'general'}
+          <section>
+            <h3>{t('set.language')}</h3>
             <div class="choices">
+              {#each LANGS as l (l.id)}
+                <button class:on={i18n.lang === l.id} lang={l.id} onclick={() => setLang(l.id)}>{l.name}</button>
+              {/each}
+            </div>
+          </section>
+          <section>
+            <h3>{t('set.startup')}</h3>
+            <p class="hint">{t('set.autostartHint')}</p>
+            <button class="toggle" class:on={autostart} role="switch" aria-checked={autostart} onclick={toggleAutostart}>
+              <span class="track" aria-hidden="true"></span>{t('set.autostart')}
+            </button>
+          </section>
+        {:else if settingsTab === 'appearance'}
+          <section>
+            <h3>Interface Theme</h3>
+            <p class="hint">Choose Graphite (default), Midnight (OLED black), or Porcelain (warm-white light).</p>
+            <div class="choices">
+              <button class:on={uiTheme === 'graphite'} onclick={() => { uiTheme = 'graphite'; showToast('Theme: Graphite'); }}>Graphite</button>
+              <button class:on={uiTheme === 'midnight'} onclick={() => { uiTheme = 'midnight'; showToast('Theme: Midnight'); }}>Midnight</button>
+              <button class:on={uiTheme === 'porcelain'} onclick={() => { uiTheme = 'porcelain'; showToast('Theme: Porcelain'); }}>Porcelain</button>
+            </div>
+          </section>
+          <section>
+            <h3>Keyboard Body &amp; Material</h3>
+            <p class="hint">Select the physical Redragon K617 Fizz finish and studio backdrop.</p>
+            <div class="choices">
+              {#each [['black', 'Black'], ['grey', 'Grey'], ['white', 'White'], ['red_inner', 'Red Inner'], ['custom', 'Custom']] as [th, lbl]}
+                <button class:on={bodyTheme === th} onclick={() => (bodyTheme = th as BodyTheme)}>{lbl}</button>
+              {/each}
+              <input type="color" bind:value={customBodyColor} oninput={() => (bodyTheme = 'custom')} title="Custom body colour" />
+            </div>
+            <div class="choices" style="margin-top:10px;">
               {#each [['theme', 'Match Theme'], ['obsidian', 'Obsidian'], ['slate', 'Slate'], ['porcelain', 'Porcelain']] as [bg, lbl]}
                 <button class:on={studioBg === bg} onclick={() => (studioBg = bg as 'theme' | 'obsidian' | 'slate' | 'porcelain')}>{lbl}</button>
               {/each}
             </div>
-          </div>
-        </section>
-        <section>
-          <h3>Graphics & Performance</h3>
-          <p class="hint">Eco uses lightweight 2D rendering. Balanced and Ultra use interactive Three.js 3D rendering.</p>
-          <div class="choices">
-            <button class:on={graphicsMode === 'eco'} onclick={() => (graphicsMode = 'eco')}>Eco (2D)</button>
-            <button class:on={graphicsMode === 'balanced'} onclick={() => (graphicsMode = 'balanced')}>Balanced</button>
-            <button class:on={graphicsMode === 'ultra'} onclick={() => (graphicsMode = 'ultra')}>Ultra</button>
-            <button class:on={graphicsMode === 'cinematic'} onclick={() => (graphicsMode = 'cinematic')}>Cinematic</button>
-          </div>
-          <div class="choices" style="margin-top:10px;">
-            <button class:on={previewFps === 30} onclick={() => (previewFps = 30)}>30 FPS Preview</button>
-            <button class:on={previewFps === 60} onclick={() => (previewFps = 60)}>60 FPS Preview</button>
-            <button class:on={previewFps === 120} onclick={() => (previewFps = 120)}>120 FPS Preview</button>
-            <button class:on={reducedMotion} onclick={() => (reducedMotion = !reducedMotion)}>Reduced Motion</button>
-            <button class:on={chassisUnderglow} onclick={() => (chassisUnderglow = !chassisUnderglow)}>Preview Underglow</button>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:16px;margin-top:14px;align-items:end;">
-            <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">
-              <span>3D Glow Intensity <b>{glowIntensity.toFixed(2)}×</b></span>
-              <input type="range" min="0.3" max="2" step="0.05" bind:value={glowIntensity} />
+          </section>
+        {:else if settingsTab === 'device'}
+          <section>
+            <h3>{t('set.layout')}</h3>
+            <p class="hint">{t('set.layoutHint')}</p>
+            <div class="choices">
+              {#each layouts as l (l.id)}
+                <button class:on={layoutId === l.id} onclick={() => (layoutId = l.id)}>{LAYOUT_NAMES[l.id] ? tx(LAYOUT_NAMES[l.id]) : l.name}</button>
+              {/each}
+            </div>
+          </section>
+          <section>
+            <h3>Hardware Controls &amp; Safety</h3>
+            <p class="hint">USB VID_258A · PID_0049 · Volatile RGB streaming only (never flashes firmware).</p>
+            <div class="choices">
+              <button onclick={() => goto('light')}>Open Hardware Presets</button>
+              <button onclick={() => stopLive()}>Emergency Stop &amp; Restore</button>
+            </div>
+          </section>
+        {:else if settingsTab === 'performance'}
+          <section>
+            <h3>Graphics &amp; Performance</h3>
+            <p class="hint">Eco uses lightweight 2D rendering. Balanced, Ultra, and Cinematic use interactive Three.js 3D rendering.</p>
+            <div class="choices">
+              <button class:on={graphicsMode === 'eco'} onclick={() => (graphicsMode = 'eco')}>Eco (2D)</button>
+              <button class:on={graphicsMode === 'balanced'} onclick={() => (graphicsMode = 'balanced')}>Balanced</button>
+              <button class:on={graphicsMode === 'ultra'} onclick={() => (graphicsMode = 'ultra')}>Ultra</button>
+              <button class:on={graphicsMode === 'cinematic'} onclick={() => (graphicsMode = 'cinematic')}>Cinematic</button>
+            </div>
+            <div class="choices" style="margin-top:10px;">
+              <button class:on={previewFps === 30} onclick={() => (previewFps = 30)}>30 FPS Preview</button>
+              <button class:on={previewFps === 60} onclick={() => (previewFps = 60)}>60 FPS Preview</button>
+              <button class:on={previewFps === 120} onclick={() => (previewFps = 120)}>120 FPS Preview</button>
+              <button class:on={chassisUnderglow} onclick={() => (chassisUnderglow = !chassisUnderglow)}>Preview Underglow</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px;align-items:end;">
+              <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">
+                <span>3D Glow Intensity <b>{glowIntensity.toFixed(2)}×</b></span>
+                <input type="range" min="0.3" max="2" step="0.05" bind:value={glowIntensity} />
+              </label>
+              <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">
+                <span>3D Exposure <b>{exposure.toFixed(2)}</b></span>
+                <input type="range" min="0.6" max="1.6" step="0.05" bind:value={exposure} />
+              </label>
+            </div>
+          </section>
+        {:else if settingsTab === 'accessibility'}
+          <section>
+            <h3>Motion, Startup &amp; Transitions</h3>
+            <p class="hint">Configure startup sequence, pointer parallax, click ripples, reduced motion, and preview-only RGB transitions.</p>
+            <div class="choices">
+              <button class:on={startupMode === 'cinematic'} onclick={() => (startupMode = 'cinematic')}>Cinematic Startup</button>
+              <button class:on={startupMode === 'quick'} onclick={() => (startupMode = 'quick')}>Quick Startup</button>
+              <button class:on={startupMode === 'off'} onclick={() => (startupMode = 'off')}>Skip Startup</button>
+              <button onclick={replayStartup}>Replay Intro</button>
+            </div>
+            <div class="choices" style="margin-top:10px;">
+              <button class:on={reducedMotion} onclick={() => (reducedMotion = !reducedMotion)}>Reduced Motion</button>
+              <button class:on={interfaceMotion} onclick={() => (interfaceMotion = !interfaceMotion)}>Interface Motion</button>
+              <button class:on={parallax} onclick={() => (parallax = !parallax)}>Pointer Parallax</button>
+              <button class:on={reactiveRipple} onclick={() => (reactiveRipple = !reactiveRipple)}>Click Ripple</button>
+            </div>
+            <div class="choices" style="margin-top:10px;">
+              {#each [['crossfade', 'Crossfade'], ['wipe', 'Wipe'], ['center', 'Centre-Out'], ['ignition', 'Ignition'], ['dissolve', 'Dissolve'], ['sequential', 'Sequential']] as [m, lbl]}
+                <button class:on={rgbTransition === m} onclick={() => (rgbTransition = m as RgbTransitionMode)}>{lbl}</button>
+              {/each}
+            </div>
+            <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);margin-top:12px;max-width:320px;">
+              <span>Transition Duration <b>{rgbTransitionMs} ms</b></span>
+              <input type="range" min="120" max="600" step="20" bind:value={rgbTransitionMs} />
             </label>
-            <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">
-              <span>3D Exposure <b>{exposure.toFixed(2)}</b></span>
-              <input type="range" min="0.6" max="1.6" step="0.05" bind:value={exposure} />
-            </label>
-            <label style="display:grid;gap:4px;font-size:12px;color:var(--muted);">
-              <span>Custom Body</span>
-              <input type="color" bind:value={customBodyColor} oninput={() => (bodyTheme = 'custom')} />
-            </label>
-          </div>
-        </section>
-        <section>
-          <h3>About &amp; Disclaimer</h3>
-          <p class="hint" style="margin-bottom:6px;"><strong>K617 Studio</strong> — Advanced RGB Control (v1.0.2). Unofficial, independently developed RGB control application; not affiliated with or endorsed by Redragon.</p>
-          <p class="hint" style="margin:0;">Open-source under GPL-3.0-or-later. Based on upstream Prizma by Mert Demirdöven (github.com/Guidin9/prizma).</p>
-        </section>
+          </section>
+        {:else if settingsTab === 'advanced'}
+          <section>
+            <h3>Diagnostics &amp; Hardware Telemetry</h3>
+            <p class="hint">Measured local USB HID, WebGL preview, and Windows system telemetry. Zero keystrokes or screen pixels are logged.</p>
+            <div class="choices" style="margin-bottom:12px;">
+              <button onclick={() => { refreshDiagnostics(); showToast('Telemetry refreshed', 'ok'); }}>Refresh Telemetry</button>
+              <button onclick={() => { exportDiagnosticReport(); showToast('Diagnostic JSON exported', 'ok'); }}>Export Diagnostic JSON</button>
+              <button onclick={() => { goto('perkey'); if (geo) setPerkeyColors(Object.fromEntries(geo.keys.map((k) => [k.id, [255, 0, 0, 64]])), false); showToast('Red channel test (25%)'); }}>Test Red (25%)</button>
+              <button onclick={() => { goto('perkey'); if (geo) setPerkeyColors(Object.fromEntries(geo.keys.map((k) => [k.id, [0, 255, 0, 64]])), false); showToast('Green channel test (25%)'); }}>Test Green (25%)</button>
+              <button onclick={() => { goto('perkey'); if (geo) setPerkeyColors(Object.fromEntries(geo.keys.map((k) => [k.id, [0, 0, 255, 64]])), false); showToast('Blue channel test (25%)'); }}>Test Blue (25%)</button>
+            </div>
+            <div class="mono" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:12px;padding:14px;border-radius:var(--r-md);background:var(--bg-panel);border:1px solid var(--border);">
+              <div><span style="color:var(--text-muted);">Device</span><br><b>Redragon K617 Fizz ({geo?.keys.length ?? 61} keys)</b></div>
+              <div><span style="color:var(--text-muted);">USB ID</span><br><b>VID_258A · PID_0049</b></div>
+              <div><span style="color:var(--text-muted);">Engine State</span><br><b>{connected ? engine.toUpperCase() : 'OFFLINE'}</b></div>
+              <div><span style="color:var(--text-muted);">Render / HID</span><br><b>{engineStats.fps.toFixed(0)} FPS · {engineStats.hid_ms.toFixed(1)} ms</b></div>
+              <div><span style="color:var(--text-muted);">Frame Processing</span><br><b>{engineStats.frame_ms.toFixed(2)} ms</b></div>
+              <div><span style="color:var(--text-muted);">Sent / Skipped</span><br><b>{engineStats.frames_sent} / {engineStats.frames_skipped}</b></div>
+              <div><span style="color:var(--text-muted);">CPU / RAM</span><br><b>{sysTel ? `${sysTel.cpu_pct.toFixed(1)}% / ${sysTel.ram_pct.toFixed(0)}%` : 'Click Refresh'}</b></div>
+              <div><span style="color:var(--text-muted);">GPU / Temp</span><br><b>{sysTel?.gpu_pct != null ? `${sysTel.gpu_pct.toFixed(0)}% · ${sysTel.gpu_temp_c?.toFixed(0) ?? '—'}°C` : 'Unavailable'}</b></div>
+              <div><span style="color:var(--text-muted);">Battery / Caps</span><br><b>{sysTel?.battery_pct != null ? `${sysTel.battery_pct}%${sysTel.ac_online ? ' (AC)' : ''}` : 'N/A'} · {sysTel?.caps_lock ? 'CAPS' : 'caps'}</b></div>
+            </div>
+          </section>
+        {:else}
+          <section>
+            <h3>About &amp; Disclaimer</h3>
+            <p class="hint" style="margin-bottom:6px;"><strong>K617 Studio</strong> — Advanced RGB Control (v1.0.2). Unofficial, independently developed RGB control application; not affiliated with or endorsed by Redragon.</p>
+            <p class="hint" style="margin:0;">Open-source under GPL-3.0-or-later. Based on upstream Prizma by Mert Demirdöven (github.com/Guidin9/prizma).</p>
+          </section>
+        {/if}
       </main>
     {/if}
   </div>
@@ -1793,7 +1860,6 @@
   .body.collapsed.no-inspector { grid-template-columns: 52px minmax(0, 1fr); }
   .body.no-inspector > :global(aside) { display: none; }
   .collapse-btn { padding: 6px 0 !important; color: var(--text-muted) !important; margin-bottom: 2px; }
-  .rail-grp { font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); text-align: center; margin: 4px 0 2px; }
   .rail-sep { height: 1px; background: var(--border); margin: 6px 8px; }
   .rail { display: flex; flex-direction: column; gap: 4px; padding: 8px 6px; border-right: 1px solid var(--border); overflow-y: auto; background: var(--bg-sidebar); z-index: 2; }
   .rail button { position: relative; display: grid; justify-items: center; gap: 3px; padding: 8px 0; border: none; border-radius: var(--r-md); background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 500; cursor: pointer; transition: background var(--ease), color var(--ease); }

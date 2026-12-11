@@ -64,6 +64,7 @@
     startupSequence?: boolean;
     onThemeChange?: (t: BodyTheme) => void;
     onAutoRotateChange?: (v: boolean) => void;
+    onShowcaseEnter?: () => void;
     onShowcaseExit?: () => void;
     onExplodeChange?: (v: number) => void;
     onFpsReport?: (fps: number) => void;
@@ -100,6 +101,7 @@
     startupSequence = false,
     onThemeChange,
     onAutoRotateChange,
+    onShowcaseEnter,
     onShowcaseExit,
     onExplodeChange,
     onFpsReport,
@@ -250,7 +252,7 @@
     // Post-processing with restrained selective bloom
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(800, 500), 0.16, 0.28, 0.86);
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(800, 500), 0.16, 0.28, 1.02);
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
 
@@ -284,21 +286,6 @@
     underglowPlane.rotation.x = -Math.PI / 2;
     underglowPlane.position.y = -0.43;
     rootGroup.add(underglowPlane);
-
-    // Subtle reflective studio floor in Cinematic mode
-    const floorGeo = new THREE.CircleGeometry(14, 48);
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: '#0e1017',
-      roughness: 0.32,
-      metalness: 0.15,
-      transparent: true,
-      opacity: 0.0,
-    });
-    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
-    floorMesh.rotation.x = -Math.PI / 2;
-    floorMesh.position.y = -0.45;
-    floorMesh.receiveShadow = true;
-    rootGroup.add(floorMesh);
 
     const brandGeo = new THREE.PlaneGeometry(1.75, 0.32);
     const brandMat = new THREE.MeshBasicMaterial({ map: brandTex, transparent: true, opacity: 0.7, depthWrite: false });
@@ -798,12 +785,12 @@
             : studioBg === 'slate'
               ? '#171A1F'
               : studioBg === 'porcelain'
-                ? '#E4E7EC'
+                ? '#F6F6F4'
                 : uiTheme === 'porcelain'
-                  ? '#E4E7EC'
+                  ? '#F6F6F4'
                   : uiTheme === 'midnight'
                     ? '#050506'
-                    : '#101112';
+                    : '#101113';
         scene.background = new THREE.Color(bgHex);
         const pal = resolveTheme(bodyTheme, customBodyColor);
         chassisTopMat.color.set(pal.chassis);
@@ -813,8 +800,7 @@
           node.capMat.color.set(pal.cap);
           node.swMat.color.set(pal.switchBody);
         }
-        floorMat.opacity = graphics === 'cinematic' ? 0.28 : 0.0;
-        scene.environmentIntensity = graphics === 'cinematic' ? 0.34 : graphics === 'ultra' ? 0.30 : 0.24;
+        scene.environmentIntensity = graphics === 'cinematic' ? 0.30 : graphics === 'ultra' ? 0.26 : 0.22;
       }
 
       const bloomBase = graphics === 'cinematic' ? 0.22 : graphics === 'ultra' ? 0.18 : 0.12;
@@ -993,8 +979,6 @@
       shadowMat.dispose();
       underglowGeo.dispose();
       underglowMat.dispose();
-      floorGeo.dispose();
-      floorMat.dispose();
       brandGeo.dispose();
       brandMat.dispose();
       composer.dispose();
@@ -1027,10 +1011,11 @@
 
     {#if showcaseMode}
       <div class="showcase-hud">
-        <button class="sc-btn" onclick={() => setCameraPreset('cinematic')}>Cine</button>
+        <button class="sc-btn" onclick={() => setCameraPreset('cinematic')}>Studio</button>
         <button class="sc-btn" onclick={() => setCameraPreset('low')}>Low</button>
         <button class="sc-btn" onclick={() => setCameraPreset('macro')}>Macro</button>
         <button class="sc-btn" onclick={() => setCameraPreset('side')}>Side</button>
+        <button class="sc-btn" class:on={explode > 0.05} onclick={() => onExplodeChange?.(explode > 0.05 ? 0 : 0.85)}>{explode > 0.05 ? 'Assemble' : 'Explode'}</button>
         <button class="sc-btn" onclick={() => captureFn?.()} title="Export PNG screenshot">Snapshot</button>
         <button class="sc-btn" onclick={toggleFullscreen}>{isFullscreen ? 'Exit Full' : 'Fullscreen'}</button>
         {#if onShowcaseExit}
@@ -1038,27 +1023,18 @@
         {/if}
       </div>
     {:else}
-      <div class="cam-hud">
-        <button class:on={cameraMode === 'iso'} onclick={() => setCameraPreset('iso')}>Iso</button>
+      <div class="cam-hud" aria-label="View controls">
+        <button class:on={cameraMode === 'iso'} onclick={() => setCameraPreset('iso')}>Studio</button>
         <button class:on={cameraMode === 'top'} onclick={() => setCameraPreset('top')}>Top</button>
         <button class:on={cameraMode === 'front'} onclick={() => setCameraPreset('front')}>Front</button>
-        <button class:on={cameraMode === 'low'} onclick={() => setCameraPreset('low')}>Low</button>
         <button class:on={cameraMode === 'side'} onclick={() => setCameraPreset('side')}>Side</button>
         <button class:on={cameraMode === 'macro'} onclick={() => setCameraPreset('macro')}>Macro</button>
-        <button class:on={cameraMode === 'exploded'} onclick={() => setCameraPreset('exploded')}>Explode</button>
-        <button class:on={cameraMode === 'cinematic'} onclick={() => setCameraPreset('cinematic')}>Cine</button>
+        {#if onShowcaseEnter}
+          <button onclick={onShowcaseEnter}>Showcase</button>
+        {/if}
+        <span class="sep"></span>
         <button onclick={() => fitFn?.(cameraMode, reducedMotion)} title="Fit keyboard to viewport">Fit</button>
         <button onclick={() => captureFn?.()} title="Export PNG snapshot">Snap</button>
-        <button class:on={isFullscreen} onclick={toggleFullscreen} title="Toggle fullscreen preview">{isFullscreen ? 'Exit' : 'Full'}</button>
-        {#if onAutoRotateChange}
-          <button class:on={autoRotate} onclick={() => onAutoRotateChange(!autoRotate)} title="Slow product rotation">Orbit</button>
-        {/if}
-        {#if onThemeChange}
-          <span class="sep"></span>
-          {#each [['black', 'Black'], ['grey', 'Grey'], ['white', 'White'], ['red_inner', 'Red Inner']] as [th, lbl]}
-            <button class:on={bodyTheme === th} onclick={() => onThemeChange(th as BodyTheme)}>{lbl}</button>
-          {/each}
-        {/if}
       </div>
     {/if}
   </div>

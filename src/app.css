@@ -3,21 +3,21 @@
 :root,
 :root[data-theme='graphite'],
 :root[data-theme='dark'] {
-  --bg-main: #101112;
-  --bg-sidebar: #141517;
-  --bg-panel: #181A1C;
-  --bg-elevated: #222527;
-  --border: #303438;
-  --border-strong: #3E4348;
-  --text: #F0F1F2;
-  --text-secondary: #92989F;
-  --text-muted: #686E75;
-  --accent: #D4D7DC;
-  --accent-fg: #101112;
-  --ok: #4DAA82;
+  --bg-main: #101113;
+  --bg-sidebar: #151618;
+  --bg-panel: #151618;
+  --bg-elevated: #1B1D20;
+  --border: #2C2E32;
+  --border-strong: #3A3D42;
+  --text: #F1F2F3;
+  --text-secondary: #A1A5AC;
+  --text-muted: #777D85;
+  --accent: #EAECEF;
+  --accent-fg: #101113;
+  --ok: #38A879;
   --warn: #D49A3A;
-  --danger: #D9534F;
-  --danger-bg: rgba(217, 83, 79, 0.12);
+  --danger: #E05252;
+  --danger-bg: rgba(224, 82, 82, 0.12);
 
   /* Compatibility aliases */
   --ink: var(--bg-main);
@@ -69,16 +69,16 @@
 
 :root[data-theme='porcelain'],
 :root[data-theme='light'] {
-  --bg-main: #F5F6F7;
-  --bg-sidebar: #ECEEF1;
+  --bg-main: #F6F6F4;
+  --bg-sidebar: #EEEEEA;
   --bg-panel: #FFFFFF;
-  --bg-elevated: #E9ECEF;
-  --border: #D4D8DD;
-  --border-strong: #BCC2C9;
-  --text: #141618;
-  --text-secondary: #5A6068;
-  --text-muted: #868D96;
-  --accent: #181A1C;
+  --bg-elevated: #EAEAE5;
+  --border: #DCDCD6;
+  --border-strong: #C5C5BE;
+  --text: #18191B;
+  --text-secondary: #5B5F66;
+  --text-muted: #858A92;
+  --accent: #18191B;
   --accent-fg: #FFFFFF;
   --ok: #2B8A62;
   --warn: #B7791F;
