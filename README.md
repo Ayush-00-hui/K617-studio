@@ -33,7 +33,9 @@ K617 Studio is an open-source Windows desktop RGB customization studio built wit
 
 ## Features
 
-- **Interactive 3D Keyboard:** Blender-generated K617 Fizz 60% GLB model (`static/models/k617.glb`) rendered with Three.js PBR matte ABS materials, Black/Grey/White/Custom body themes, camera presets (`Iso`, `Top`, `Front`, `Cine`, `Close`, `Fit`, `Full`), and four quality modes (`Eco` 2D fallback, `Balanced`, `Ultra`, `Cinematic`).
+- **Interactive 3D Keyboard:** Blender-generated K617 Fizz 60% GLB model (`static/models/k617.glb`) aligned to the official 61-key US ANSI layout with dual primary/shifted shine-through legends, Three.js PBR matte ABS materials, **Black / Grey / White / Red Inner / Custom** body themes, camera controls (`Studio`, `Top`, `Front`, `Side`, `Macro`, `Fit`, `Snap`), **Showcase** mode (`Studio`, `Low`, `Macro`, `Side`, `Explode`/`Assemble`, `Snapshot`, `Fullscreen`), and four quality modes (`Eco` 2D fallback, `Balanced`, `Ultra`, `Cinematic`).
+- **Cinematic Startup & Motion Director:** GSAP-powered startup sequence (`cinematic`, `quick`, or `off`, skippable and reduced-motion aware), smooth camera transitions, exploded-view labels, and 6 RGB transition modes (`crossfade`, `wipe`, `center`, `ignition`, `dissolve`, `sequential`).
+- **Studio Design System & Navigation:** Collapsible 6-item sidebar (**Overview**, **Lighting**, **Music**, **Effects**, **Profiles**, **Settings**) with **Graphite** (default), **Midnight** (OLED black), and **Porcelain** (light) UI themes, plus collapsible inspector and tabbed Settings (`General`, `Appearance`, `Device`, `Performance`, `Accessibility`, `Advanced`, `About`).
 - **Per-Key RGB Studio:** Independent colour and brightness for all 61 keys, Select/Brush/Eraser/Eyedropper/Gradient tools, custom key zones, Undo/Redo, JSON preset import/export, and **Sequential Key Test**.
 - **Music Synchronization (30 Effects):** Windows WASAPI loopback audio capture with device selector, 1024/2048/4096 FFT, 7 frequency bands, spectral flux beat/kick/snare/BPM estimation, 6 genre presets (`EDM`, `Phonk`, `Hip-Hop`, `Rock`, `Lo-Fi`, `Cinematic`), Basic/Advanced DSP tabs, and 30 distinct music-reactive effects.
 - **Animation Library (50+ Effects):** Procedural space, natural, fire/energy, cyberpunk, motion, and abstract animations with search, category filters, favourites, and recently used tracking.
@@ -71,13 +73,19 @@ cargo test --manifest-path src-tauri/Cargo.toml
 npm run tauri build
 ```
 
+> **Windows PowerShell tip:** If PowerShell's execution policy blocks `npm.ps1`, use `npm.cmd` instead (e.g., `npm.cmd ci`, `npm.cmd run check`, `npm.cmd run tauri build`).
+>
+> **Faster portable-only build:** Run `npm.cmd run tauri build -- --no-bundle` to build just `src-tauri/target/release/K617.exe` without generating NSIS/MSI installers.
+>
+> **Browser preview (no Rust / hardware required):** Run `npm.cmd run dev` and open `http://localhost:1420/` to preview the UI with the built-in mock backend (`src/lib/mockPreview.ts`).
+
 Outputs are generated under `src-tauri/target/release/K617.exe` and `src-tauri/target/release/bundle/`.
 
 ---
 
 ## Architecture & Tech Stack
 
-- **Frontend:** Svelte 5, SvelteKit (`@sveltejs/adapter-static`), TypeScript, Three.js (`GLTFLoader`, `OrbitControls`, `UnrealBloomPass`), Lucide Icons, Inter Variable font
+- **Frontend:** Svelte 5, SvelteKit (`@sveltejs/adapter-static`), TypeScript, Three.js (`GLTFLoader`, `OrbitControls`, `UnrealBloomPass`), GSAP, Lucide Icons, Inter Variable font
 - **Backend:** Rust, Tauri v2, `hidapi` (Windows native), `windows` crate (WASAPI loopback, GDI multi-monitor capture, low-level passive hook, system telemetry)
 - **3D Asset Pipeline:** Reusable Blender Python generator (`scripts/generate_k617_glb.py`) → `scripts/k617_fizz.blend` → `static/models/k617.glb`
 
